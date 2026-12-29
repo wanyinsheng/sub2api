@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/i18n'
 
 import AffiliateView from '../AffiliateView.vue'
 
@@ -61,8 +62,8 @@ describe('AffiliateView', () => {
     })
   })
 
-  it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
-    const wrapper = mount(AffiliateView, {
+  function mountAffiliate() {
+    return mount(AffiliateView, {
       global: {
         stubs: {
           AppLayout: { template: '<main><slot /></main>' },
@@ -70,7 +71,36 @@ describe('AffiliateView', () => {
         },
       },
     })
+  }
 
+  it('shows the effective rate and the credited rebate in points in both languages', async () => {
+    const originalLocale = i18n.global.locale.value
+    getAffiliateDetail.mockResolvedValueOnce({
+      aff_code: 'INVITE10',
+      effective_rebate_rate_percent: 10,
+      aff_quota: 50,
+      aff_history_quota: 50,
+      aff_frozen_quota: 0,
+      aff_count: 1,
+      invitees: [],
+    })
+    const wrapper = mountAffiliate()
+    try {
+      i18n.global.locale.value = 'zh'
+      await flushPromises()
+      expect(wrapper.text()).toContain('10%')
+      expect(wrapper.text()).toContain('50.00 积分')
+      i18n.global.locale.value = 'en'
+      await flushPromises()
+      expect(wrapper.text()).toContain('50.00 pts')
+    } finally {
+      wrapper.unmount()
+      i18n.global.locale.value = originalLocale
+    }
+  })
+
+  it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
+    const wrapper = mountAffiliate()
     await flushPromises()
 
     const values = wrapper.findAll('code')

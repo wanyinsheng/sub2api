@@ -1,3 +1,4 @@
+import { formatPoints } from '@/utils/points'
 /**
  * 格式化工具函数
  * 参考 CRS 项目的 format.js 实现
@@ -50,6 +51,15 @@ export function formatNumber(num: number | null | undefined): string {
   })
 
   return formatter.format(num)
+}
+
+export function formatPointAmount(amount: number | null | undefined): string {
+  const value = amount ?? 0
+  const digits = value > 0 && value < 0.01 ? 6 : 2
+  return formatPoints(value.toLocaleString(getLocale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  }))
 }
 
 /**
