@@ -4,13 +4,15 @@ import { nextTick, reactive } from 'vue'
 import AppSidebar from '../AppSidebar.vue'
 
 const auth = reactive({ isAdmin: true, isSimpleMode: true })
+const defaultSettings = {
+  available_channels_enabled: true,
+  channel_monitor_enabled: true,
+  affiliate_enabled: true
+}
 const app = reactive({
   sidebarScrollTop: 0,
   publicSettingsLoaded: true,
-  cachedPublicSettings: {
-    available_channels_enabled: true,
-    channel_monitor_enabled: true
-  }
+  cachedPublicSettings: { ...defaultSettings }
 })
 
 vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
@@ -37,11 +39,11 @@ function renderLinks() {
   return () => wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
 }
 
-describe('channel navigation', () => {
+describe('sidebar navigation', () => {
   beforeEach(() => {
     auth.isAdmin = true
     auth.isSimpleMode = true
-    app.cachedPublicSettings = { available_channels_enabled: true, channel_monitor_enabled: true }
+    app.cachedPublicSettings = { ...defaultSettings }
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
   })
 
@@ -64,7 +66,7 @@ describe('channel navigation', () => {
     expect(links()).not.toContain('/monitor')
     expect(links()).not.toContain('/admin/channels/monitor')
 
-    app.cachedPublicSettings = { available_channels_enabled: false, channel_monitor_enabled: true }
+    app.cachedPublicSettings = { ...defaultSettings, available_channels_enabled: false }
     await nextTick()
     expect(links()).not.toContain('/available-channels')
     expect(links()).toContain('/monitor')
@@ -77,5 +79,30 @@ describe('channel navigation', () => {
     for (const path of ['/available-channels', '/monitor', '/admin/channels/monitor', '/admin/channels/pricing']) {
       expect(links().filter((link) => link === path)).toHaveLength(1)
     }
+  })
+
+  it('keeps only the affiliate management group for admins and the personal link for users', async () => {
+    auth.isSimpleMode = false
+    const wrapper = mount(AppSidebar, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    const links = () => wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    const groups = () => wrapper.findAll('nav button').filter(button => button.text() === 'nav.affiliateManagement')
+
+    expect(links()).not.toContain('/affiliate')
+    expect(groups()).toHaveLength(1)
+    await groups()[0].trigger('click')
+    expect(links().filter(path => String(path).startsWith('/admin/affiliates/'))).toEqual([
+      '/admin/affiliates/invites',
+      '/admin/affiliates/rebates',
+      '/admin/affiliates/transfers'
+    ])
+
+    auth.isAdmin = false
+    await nextTick()
+    expect(groups()).toHaveLength(0)
+    expect(links().filter(path => path === '/affiliate')).toHaveLength(1)
+
+    app.cachedPublicSettings.affiliate_enabled = false
+    await nextTick()
+    expect(links()).not.toContain('/affiliate')
   })
 })
