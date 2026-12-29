@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syncora · GPT 定价模拟</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f4f7f8; color: #172d3c; font: 15px/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+  main { max-width: 1080px; margin: auto; padding: 32px 22px }
+  header, .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(24px, 4vw, 32px); letter-spacing: -.03em }
+  h2 { font-size: 17px }
+  p, label, small { color: #536977; font-size: 13px }
+  a, b { color: #006f66 }
+  button, input, select { font: inherit; color: #172d3c; border: 1px solid #cdd9de; border-radius: 8px; background: white; padding: 8px 10px }
+  button { cursor: pointer; font-size: 13px }
+  button:hover { border-color: #058878; background: #eaf9f5 }
+  input, select { width: 100%; margin-top: 5px; font-size: 15px; min-width: 0 }
+  :focus-visible { outline: 2px solid #0a8f80; outline-offset: 2px }
+  input:invalid { border-color: #b33b27 }
+  section { padding: 22px; background: #fff; border: 1px solid #dfe7ea; border-radius: 15px; margin: 18px 0 }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 14px; margin: 15px 0 }
+  .profile { flex: 1 1 240px; max-width: 370px }
+  .prices { width: 100%; text-align: right; border-collapse: collapse; white-space: nowrap; font-size: 14px }
+  th, td { padding: 11px 9px; border-bottom: 1px solid #e4ebee }
+  th:first-child, td:first-child { text-align: left; padding-left: 0 }
+  thead { color: #526d7c; font-size: 12px }
+  .scroll { overflow-x: auto }
+  .metrics { background: #132d3b; padding: 20px; border-radius: 12px; color: #fff; grid-template-columns: repeat(3, 1fr) }
+  .metrics small { display: block; color: #c4d3dd }
+  strong { font-size: clamp(20px, 3vw, 28px); font-weight: 620; color: #87edcf }
+  .loss, [role=alert] { color: #ab321f; font-weight: 600 }
+  .gain { color: #006f66; font-weight: 600 }
+  .stack { display: flex; height: 9px; border-radius: 6px; background: #ebf1f4; overflow: hidden; margin: 14px 0 9px }
+  .legend { display: flex; gap: 8px 18px; flex-wrap: wrap; font-size: 13px }
+  .legend span::before { content: ''; background: var(--ink); width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px }
+  .hint { margin-top: 14px }
+  @media(max-width:620px) {
+    main { padding: 18px 12px }
+    section { padding: 15px }
+    .grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
+    .metrics { padding: 15px }
+    .metrics div:last-child { grid-column: span 2 }
+    .profile { max-width: 100% }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><b>Syncora</b><h1>GPT 定价模拟</h1></div>
+    <p>仅在本机计算，不会修改实际价格</p>
+  </header>
+  <form id="inputs">
+    <section>
+      <div class="row">
+        <h2>用量与计费档位</h2>
+        <label class="profile">TokenFlux 模型与上下文档位<select id="model"></select></label>
+      </div>
+      <div class="row hint">
+        <div class="row" id="presets">
+          <button type="button" data-mix="190000,10000,800000">高缓存</button>
+          <button type="button" data-mix="400000,100000,500000">中缓存</button>
+          <button type="button" data-mix="900000,100000,0">无缓存</button>
+        </div>
+        <button type="reset">恢复默认值</button>
+      </div>
+      <div class="grid" id="tokens"></div>
+      <p>填写各项 Token 数。输入需扣除已单列的缓存，思考已含在输出时只计一次。不同上下文档位请分开测算。</p>
+      <div class="grid">
+        <label>上游积分 / 元<input id="exchange" type="number" min="0.0001" step="any" value="10" required></label>
+        <label>Syncora 积分 / 元<input id="credit" type="number" min="0.0001" step="any" value="5" required></label>
+        <label>现价积分 / 百万<input id="flat" type="number" min="0.0001" step="any" value="15" required></label>
+        <label>月卡售价（元）<input id="plan" type="number" min="0.01" step="any" value="99" required></label>
+        <label>月卡积分<input id="quota" type="number" min="0.0001" step="any" value="540" required></label>
+        <label>新售价 / 上游成本<input id="factor" type="number" min="0.01" step="any" value="1.6" required></label>
+      </div>
+      <p>默认按上游普通充值测算。若使用上游套餐，请按预计实际用掉的积分除以套餐实付金额填写「上游积分 / 元」。</p>
+    </section>
+  </form>
+  <p role="alert" id="error"></p>
+  <section id="results" aria-live="polite">
+    <h2>同一批用量的模拟账单</h2>
+    <div class="grid metrics">
+      <div><small>总 Token</small><strong id="count"></strong></div>
+      <div><small>TokenFlux 推理积分</small><strong id="upstream"></strong></div>
+      <div><small>折合上游成本</small><strong id="cost"></strong></div>
+    </div>
+    <div class="scroll">
+      <table class="prices">
+        <thead><tr><th>计费方案</th><th>扣除积分</th><th>折合收入</th><th>元 / 百万 Token</th><th>毛利率</th><th>月卡可用 Token</th></tr></thead>
+        <tbody id="plans"></tbody>
+      </table>
+    </div>
+    <p class="hint">月卡按额度用满等比例折算。毛利率仅扣除上游用量成本，未扣支付手续费、返利和运维开支。可用量取决于所选用量结构。</p>
+    <h2 class="hint">成本构成</h2>
+    <div class="stack" id="stack"></div><div class="legend" id="legend"></div>
+    <div class="scroll hint">
+      <table class="prices">
+        <thead><tr><th>每百万 Token</th><th>上游推理积分</th><th>成本（元）</th><th>新价积分</th><th>新价（元）</th></tr></thead>
+        <tbody id="rates"></tbody>
+      </table>
+    </div>
+  </section>
+  <p>参考 <a href="https://tokenflux.com/models">TokenFlux 模型广场</a> 与 <a href="https://docs.tokenflux.dev/docs/tokenflux/billing.html">计费说明</a>。表内为 ChatGPT 组报价快照（2026-12-29），已含分组倍率。仅涵盖列出的文本计费档位，不含其他服务费。预设为模拟用量。</p>
+</main>
+<script>
+  // Per million tokens. The group multiplier is already included in each rate.
+  const models = {
+    'GPT-6.3 Astra · 0–272k': [32, 160, 1.6, 40, 80],
+    'GPT-6.3 Astra · 272k+': [64, 240, 3.2, 80, 160],
+    'GPT-6.3 Astra · Fast · 0–272k': [64, 320, 3.2, 80, 160],
+    'GPT-6.2 Astra · 0–272k': [32, 160, 1.6, 40, 80],
+    'GPT-6 Astra · 0–272k': [40, 200, 4, 50, 100],
+    'GPT-6.2 Sol · 0–272k': [8, 40, 0.4, 10, 20],
+    'GPT-6.1 Sol · 0–272k': [8, 40, 0.4, 10, 20],
+    'GPT-6 Sol · 0–272k': [8, 40, 0.8, 10, 20],
+    'GPT-6.1 Terra · 0–272k': [4, 20, 0.2, 5, 10]
+  }
+  const get = id => document.getElementById(id)
+  const names = ['未缓存输入', '输出', '缓存读取', '写入 30 分钟', '写入 12 小时']
+  const colors = ['#006f66','#d67b2c','#5084ce','#8963bc','#b24768']
+  for (const name of Object.keys(models)) get('model').add(new Option(name, name))
+  const preset = get('presets').querySelector('button').dataset.mix.split(',')
+  get('tokens').innerHTML = names.map((name, i) =>
+    '<label>' + name + '<input type="number" min="0" step="1" max="1000000000000000" required value="' + (preset[i] || 0) + '"></label>'
+  ).join('')
+  const fields = Array.from(get('tokens').querySelectorAll('input'))
+  const number = (v, digits = 2) => v.toLocaleString('zh-CN', { maximumFractionDigits: digits })
+  const money = v => '¥' + (v > 0 && v < 0.0001 ? '<0.0001' : number(v, 4))
+  const sum = values => values.reduce((a, b) => a + b, 0)
+  const value = id => get(id).valueAsNumber
+  function render() {
+    const quantities = fields.map(el => el.valueAsNumber)
+    const total = sum(quantities)
+    const invalid = !get('inputs').checkValidity() || total <= 0
+    get('error').textContent = invalid ? '请填写有效数值，Token 总数需大于 0。' : ''
+    get('results').hidden = invalid
+    if (invalid) return
+    const rates = models[get('model').value]
+    const exchange = value('exchange')
+    const credit = value('credit')
+    const factor = value('factor')
+    const quota = value('quota')
+    const parts = rates.map((rate, i) => quantities[i] * rate / 1e6)
+    const upstream = sum(parts)
+    const cost = upstream / exchange
+    get('count').textContent = number(total)
+    get('upstream').textContent = number(upstream, 6)
+    get('cost').textContent = money(cost)
+    const current = total * value('flat') / 1e6
+    const proposed = cost * factor * credit
+    function row(label, points, monthly) {
+      const revenue = points * (monthly ? value('plan') / quota : 1 / credit)
+      const margin = 100 * (1 - cost / revenue)
+      const allowance = monthly ? number(Math.floor(total * quota / points)) : '—'
+      return '<tr><th>' + label + '</th><td>' + number(points, 6) + '</td><td>' + money(revenue) +
+        '</td><td>' + money(revenue * 1e6 / total) + '</td><td class="' + (margin < 0 ? 'loss' : 'gain') +
+        '">' + number(margin, 1) + '%</td><td>' + allowance + '</td></tr>'
+    }
+    get('plans').innerHTML = row('现价 · 充值', current, false) + row('现价 · 月卡', current, true) +
+      row('分项 · 充值', proposed, false) + row('分项 · 月卡', proposed, true)
+    get('rates').innerHTML = rates.map((rate, i) => '<tr><th>' + names[i] + '</th><td>' + number(rate) +
+      '</td><td>' + money(rate / exchange) + '</td><td>' + number(rate / exchange * factor * credit, 6) +
+      '</td><td>' + money(rate / exchange * factor) + '</td></tr>').join('')
+    const shares = parts.map(p => 100 * p / upstream)
+    get('stack').innerHTML = shares.map((s,i) => '<div style="background:' + colors[i] + ';width:' + s + '%"></div>').join('')
+    get('legend').innerHTML = shares.map((s,i) => s ? '<span style="--ink:' + colors[i] + '">' + names[i] + ' ' + number(s, 1) + '%</span>' : '').join('')
+  }
+  get('presets').addEventListener('click', e => {
+    if (!e.target.dataset.mix) return
+    const amounts = e.target.dataset.mix.split(',')
+    fields.forEach((el, i) => { el.value = amounts[i] || 0 })
+    render()
+  })
+  get('inputs').addEventListener('input', render)
+  get('inputs').addEventListener('reset', () => queueMicrotask(render))
+  get('inputs').addEventListener('submit', e => e.preventDefault())
+  render()
+</script>
+</body>
+</html>
