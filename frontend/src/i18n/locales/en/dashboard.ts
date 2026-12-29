@@ -698,6 +698,14 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    cards: 'Model cards',
+    compare: 'Compare prices',
+    count: '{count} models',
+    details: 'View pricing details',
+    collapse: 'Hide pricing details',
+    context: 'Context',
+    unit: 'Credits / 1M tokens',
+    reset: 'Clear filters',
     title: 'Model Plaza',
     description: 'Browse available models and pricing by group',
     loading: 'Loading...',

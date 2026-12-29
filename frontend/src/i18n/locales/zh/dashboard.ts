@@ -703,6 +703,14 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    cards: '模型卡片',
+    compare: '价格对比',
+    count: '{count} 个模型',
+    details: '查看详细定价',
+    collapse: '收起详细定价',
+    context: '上下文',
+    unit: '积分 / 百万 Token',
+    reset: '清除筛选',
     title: '模型广场',
     description: '按分组浏览可用模型与价格',
     loading: '加载中...',

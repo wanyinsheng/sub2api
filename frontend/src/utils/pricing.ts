@@ -13,7 +13,13 @@ import { formatPoints } from '@/utils/points'
  */
 export function formatScaled(value: number | null, scale: number, minFractionDigits = 0, unit: 'points' | 'USD' = 'points'): string {
   if (value == null) return '-'
-  let s = Number((value * scale).toPrecision(10)).toString()
+  const s = formatPriceNumber(value * scale, minFractionDigits)
+  return unit === 'USD' ? `$${s}` : formatPoints(s)
+}
+
+// Cards share a unit label across columns and use the same precision as the table.
+export function formatPriceNumber(value: number, minFractionDigits = 0): string {
+  let s = Number(value.toPrecision(10)).toString()
   if (minFractionDigits > 0 && !s.includes('e')) {
     const dot = s.indexOf('.')
     const digits = dot === -1 ? 0 : s.length - dot - 1
@@ -21,7 +27,7 @@ export function formatScaled(value: number | null, scale: number, minFractionDig
       s = (dot === -1 ? `${s}.` : s) + '0'.repeat(minFractionDigits - digits)
     }
   }
-  return unit === 'USD' ? `$${s}` : formatPoints(s)
+  return s
 }
 
 import type { UserPricingInterval } from '@/api/channels'

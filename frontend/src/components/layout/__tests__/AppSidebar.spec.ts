@@ -6,8 +6,14 @@ import { describe, expect, it } from 'vitest'
 
 const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AppSidebar.vue')
 const componentSource = readFileSync(componentPath, 'utf8')
+const headerSource = readFileSync(resolve(dirname(componentPath), 'AppHeader.vue'), 'utf8')
 const stylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../style.css')
 const styleSource = readFileSync(stylePath, 'utf8')
+
+it('keeps the model plaza link out of the top bar', () => {
+  expect(headerSource).not.toContain('/model-plaza')
+  expect(headerSource).not.toContain('nav.modelPlaza')
+})
 
 describe('AppSidebar custom SVG styles', () => {
   it('does not override uploaded SVG fill or stroke colors', () => {

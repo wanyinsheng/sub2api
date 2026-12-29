@@ -32,7 +32,7 @@
     >
       {{ t('modelPlaza.loadFailed') }}
     </div>
-    <template v-else>
+    <template v-else-if="groupOptions.length">
       <!-- 筛选区:平台 → 分组 → 倍率 -->
       <PlazaFilterBar
         :platforms="platforms"
@@ -46,19 +46,45 @@
         @update:group-id="selectedGroupId = $event"
         @update:rate="selectedRate = $event"
         @update:search="searchQuery = $event"
-      />
+      >
+        <div class="flex w-full flex-wrap items-center justify-between gap-3 sm:ml-auto sm:w-auto">
+          <div v-if="hasFast" class="plaza-switch" role="group" :aria-label="t('availableChannels.serviceTier')">
+            <button type="button" :aria-pressed="!fast" @click="fast = false">{{ t('availableChannels.standard') }}</button>
+            <button type="button" :aria-pressed="fast" @click="fast = true">
+              <Icon name="bolt" size="xs" /> Fast
+            </button>
+          </div>
+          <div class="plaza-switch">
+            <button
+              v-for="mode in (['cards', 'compare'] as const)" :key="mode" type="button"
+              :aria-pressed="view === mode" :aria-label="t('modelPlaza.' + mode)"
+              :title="t('modelPlaza.' + mode)" @click="view = mode"
+            >
+              <Icon v-if="mode === 'cards'" name="grid" size="sm" />
+              <svg v-else class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <rect x="2" y="3" width="16" height="14" rx="2" />
+                <path d="M2 8h16M2 12.5h16M8 8v9" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </PlazaFilterBar>
 
       <!-- 分组分节的模型清单(默认按生效倍率升序) -->
       <div v-if="filteredGroups.length > 0" class="space-y-5">
-        <PlazaGroupSection v-for="g in filteredGroups" :key="g.id" :group="g" />
+        <PlazaGroupSection v-for="g in filteredGroups" :key="g.id" :group="g" :cards="view === 'cards'" :fast="fast" />
       </div>
       <div
         v-else
         class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
       >
-        {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
+        {{ t('modelPlaza.noSearchResult') }}
+        <button class="ml-2 text-primary-600 dark:text-primary-300" type="button" @click="resetFilters">
+          {{ t('modelPlaza.reset') }}
+        </button>
       </div>
     </template>
+    <div v-else class="py-12 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('modelPlaza.empty') }}</div>
   </div>
 </template>
 
@@ -68,6 +94,7 @@ import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import Icon from '@/components/icons/Icon.vue'
+import { hasFastPrice } from './plazaPricing'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
@@ -90,7 +117,17 @@ const selectedGroupId = ref<number | 'all'>('all')
 const selectedRate = ref<number | 'all'>('all')
 const searchQuery = ref('')
 
-const searchActive = computed(() => searchQuery.value.trim() !== '')
+const view = ref<'cards' | 'compare'>('cards')
+const fast = ref(false)
+const hasFast = computed(() => props.response?.groups.some(g => g.models.some(hasFastPrice)))
+watch(hasFast, enabled => { if (!enabled) fast.value = false })
+
+function resetFilters() {
+  selectedPlatform.value = 'all'
+  selectedGroupId.value = 'all'
+  selectedRate.value = 'all'
+  searchQuery.value = ''
+}
 
 const descriptionHtml = computed(() => {
   const md = props.response?.description?.trim()
@@ -140,10 +177,11 @@ const filteredGroups = computed(() => {
     groups = groups.filter((g) => effectiveRate(g) === selectedRate.value)
   }
   // 模型名搜索:分组内只留命中的模型,整组无命中则隐藏该分组。
-  const q = searchQuery.value.trim().toLowerCase()
+  const normalize = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, '')
+  const q = normalize(searchQuery.value)
   if (q) {
     groups = groups
-      .map((g) => ({ ...g, models: g.models.filter((m) => m.name.toLowerCase().includes(q)) }))
+      .map((g) => ({ ...g, models: g.models.filter((m) => normalize(m.name).includes(q)) }))
       .filter((g) => g.models.length > 0)
   }
   // 专属倍率会改变生效值,不能只依赖后端按默认倍率的排序。
@@ -154,6 +192,16 @@ const filteredGroups = computed(() => {
 </script>
 
 <style scoped>
+.plaza-switch {
+  @apply inline-flex rounded-xl border border-gray-200 bg-white p-1 dark:border-dark-700 dark:bg-dark-800;
+}
+.plaza-switch button {
+  @apply flex items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-primary-600 dark:text-dark-300 dark:hover:text-primary-300;
+}
+.plaza-switch button[aria-pressed="true"] {
+  @apply bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300;
+}
+
 .plaza-description {
   line-height: 1.7;
   overflow-wrap: anywhere;

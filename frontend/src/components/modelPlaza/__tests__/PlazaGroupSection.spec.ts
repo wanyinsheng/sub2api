@@ -78,7 +78,7 @@ function group(overrides: Partial<ModelPlazaGroup> = {}): ModelPlazaGroup {
 
 function mountSection(g: ModelPlazaGroup) {
   return mount(PlazaGroupSection, {
-    props: { group: g },
+    props: { group: g, cards: false, fast: false },
     global: {
       stubs: {
         GroupBadge: true,
@@ -145,5 +145,62 @@ describe('PlazaGroupSection 高峰配置传递', () => {
   it('分组未启用高峰时窗口描述为空串', () => {
     const wrapper = mountSection(group())
     expect(wrapper.findComponent(PlazaModelPricingTable).props('peakWindow')).toBe('')
+  })
+})
+
+describe('PlazaGroupSection model cards', () => {
+  function mountCards(model: PlazaModel, fast = false) {
+    return mount(PlazaGroupSection, {
+      props: {
+        group: group({ rate_multiplier: 3, user_rate_multiplier: 0.5, models: [model] }),
+        cards: true, fast
+      },
+      global: { stubs: { GroupBadge: true, Icon: true, PlazaModelPricingTable: true } }
+    })
+  }
+
+  it('shows both tiers, applies the personal and Fast rates once, and leaves the original rates intact', async () => {
+    const model = ladderModel(2)
+    model.name = 'gpt-6.3-astra'
+    model.pricing = {
+      ...model.pricing!, fast_multiplier: 2,
+      intervals: [
+        { ...model.official_pricing!.intervals![0], input_price: 2.56e-6, output_price: 12.8e-6, cache_read_price: 1.28e-7 },
+        { ...model.official_pricing!.intervals![1], input_price: null, input_multiplier: 2, output_price: 19.2e-6, cache_read_price: 2.56e-7 }
+      ]
+    }
+    const wrapper = mountCards(model)
+    expect(wrapper.get('article h3').text()).toBe('GPT-6.3 Astra')
+    const cells = () => wrapper.findAll('tbody td').map(cell => cell.text())
+    expect(cells()).toEqual(['≤272K', '1.28', '6.40', '>272K', '5.00', '9.60'])
+    await wrapper.get('[aria-expanded="false"]').trigger('click')
+    expect(wrapper.text()).toContain('0.064')
+    await wrapper.setProps({ fast: true })
+    expect(cells()).toEqual(['≤272K', '2.56', '12.80', '>272K', '10.00', '19.20'])
+    expect(wrapper.text()).toContain('0.128')
+    await wrapper.setProps({ cards: false })
+    const projected = wrapper.getComponent(PlazaModelPricingTable).props('models')[0]
+    expect(projected.pricing?.intervals[0].input_price).toBe(5.12e-6)
+    expect(projected.official_pricing).toEqual(model.official_pricing)
+    await wrapper.setProps({ cards: true, fast: false })
+    expect(cells()[1]).toBe('1.28')
+    expect(model.pricing.intervals[0].input_price).toBe(2.56e-6)
+    wrapper.unmount()
+  })
+
+  it('does not present the standard price as Fast when the model has no Fast rate', () => {
+    const wrapper = mountCards(ladderModel(1), true)
+    expect(wrapper.get('article').text()).toContain('availableChannels.fastUnavailable')
+    expect(wrapper.find('tbody').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps per-image pricing in its own units when cards are enabled', () => {
+    const model = ladderModel(1)
+    model.pricing = { ...model.pricing!, billing_mode: 'image', per_request_price: 0.12 }
+    const wrapper = mountCards(model, true)
+    expect(wrapper.find('article').exists()).toBe(false)
+    expect(wrapper.getComponent(PlazaModelPricingTable).props('models')).toEqual([model])
+    wrapper.unmount()
   })
 })

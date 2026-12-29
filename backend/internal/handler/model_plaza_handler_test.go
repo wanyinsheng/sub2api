@@ -134,6 +134,9 @@ func TestToModelPlazaGroupDTO_UserRateAndFieldWhitelist(t *testing.T) {
 	model := models[0].(map[string]any)
 	require.Contains(t, model, "pricing")
 	require.Contains(t, model, "official_pricing")
+	pricing := model["pricing"].(map[string]any)
+	require.Contains(t, pricing, "fast_multiplier")
+	require.Nil(t, pricing["fast_multiplier"])
 	official := model["official_pricing"].(map[string]any)
 	require.Contains(t, official, "input_price")
 	require.Contains(t, official, "cache_read_price")
@@ -169,8 +172,9 @@ func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 			Name:     "gpt-5.4",
 			Platform: "openai",
 			Pricing: &service.ChannelModelPricing{
-				BillingMode: service.BillingModeToken,
-				InputPrice:  testPtr(2.5e-6),
+				BillingMode:    service.BillingModeToken,
+				InputPrice:     testPtr(2.5e-6),
+				FastMultiplier: testPtr(2),
 				Intervals: []service.PricingInterval{
 					{MinTokens: 0, MaxTokens: &maxTokens, TierLabel: "≤272K", InputPrice: testPtr(2.5e-6)},
 					{MinTokens: 272000, TierLabel: ">272K", InputPrice: testPtr(5e-6)},
@@ -197,11 +201,13 @@ func TestToModelPlazaGroupDTO_LongContextTiersAndBasis(t *testing.T) {
 	require.Equal(t, "whole_request", model["long_context_basis"])
 
 	pricing := model["pricing"].(map[string]any)
+	require.Equal(t, 2.0, pricing["fast_multiplier"])
 	paidTiers := pricing["intervals"].([]any)
 	require.Len(t, paidTiers, 2)
 	require.Equal(t, ">272K", paidTiers[1].(map[string]any)["tier_label"])
 
 	official := model["official_pricing"].(map[string]any)
+	require.NotContains(t, official, "fast_multiplier")
 	officialTiers := official["intervals"].([]any)
 	require.Len(t, officialTiers, 2)
 	first := officialTiers[0].(map[string]any)

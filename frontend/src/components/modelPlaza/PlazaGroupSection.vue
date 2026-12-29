@@ -1,11 +1,8 @@
 <template>
-  <section
-    class="overflow-hidden rounded-2xl border bg-white shadow-card dark:bg-dark-800/50"
-    :class="[platformBorderStrongClass(group.platform)]"
-  >
-    <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <header class="border-b border-gray-100 px-5 py-4 dark:border-dark-700/60">
-      <div class="flex flex-wrap items-center gap-2">
+  <section class="space-y-4">
+    <header>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ platformLabel(group.platform) }}</h2>
         <GroupBadge
           :name="group.name"
           :platform="group.platform as GroupPlatform"
@@ -31,6 +28,8 @@
         >
           {{ t('modelPlaza.badges.subscription') }}
         </span>
+        <span class="text-sm text-gray-500 dark:text-dark-300">{{ t('modelPlaza.count', { count: group.models.length }) }}</span>
+        <span v-if="cardModels.length" class="ml-auto text-xs text-gray-500 dark:text-dark-300">{{ t('modelPlaza.unit') }}</span>
       </div>
       <p v-if="group.description" class="mt-2 text-sm text-gray-500 dark:text-dark-400">
         {{ group.description }}
@@ -51,11 +50,18 @@
       </p>
     </header>
 
-    <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
-    <div>
+    <div v-if="cardModels.length" class="plaza-grid grid items-start gap-4">
+      <PlazaModelCard
+        v-for="model in cardModels"
+        :key="model.platform + ':' + model.name"
+        :model="model"
+        :rate="group.user_rate_multiplier ?? group.rate_multiplier"
+        :fast="fast"
+      />
+    </div>
+    <div v-if="tableModels.length" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-800">
       <PlazaModelPricingTable
-        v-if="group.models.length > 0"
-        :models="group.models"
+        :models="tableModels"
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
         :user-rate-multiplier="group.user_rate_multiplier ?? null"
@@ -66,10 +72,10 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
-        {{ t('modelPlaza.detail.noModels') }}
-      </p>
     </div>
+    <p v-if="!group.models.length" class="py-4 text-center text-sm text-gray-500 dark:text-dark-400">
+      {{ t('modelPlaza.detail.noModels') }}
+    </p>
   </section>
 </template>
 
@@ -81,13 +87,26 @@ import GroupBadge from '@/components/common/GroupBadge.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
-import { platformBorderStrongClass } from '@/utils/platformColors'
+import { platformLabel } from '@/utils/platformColors'
+import { BILLING_MODE_TOKEN } from '@/constants/channel'
+import PlazaModelCard from './PlazaModelCard.vue'
+import { fastModel } from './plazaPricing'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{
   group: ModelPlazaGroup
+  cards: boolean
+  fast: boolean
 }>()
+
+const models = computed(() => props.fast ? props.group.models.map(fastModel) : props.group.models)
+const cardModels = computed(() => props.cards
+  ? models.value.filter(m => !m.pricing || m.pricing.billing_mode === BILLING_MODE_TOKEN)
+  : [])
+const tableModels = computed(() => props.cards
+  ? models.value.filter(m => m.pricing && m.pricing.billing_mode !== BILLING_MODE_TOKEN)
+  : models.value)
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -121,3 +140,9 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.plaza-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, (100% - 2rem) / 3)), 1fr));
+}
+</style>

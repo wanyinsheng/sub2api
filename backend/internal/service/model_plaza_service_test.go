@@ -529,7 +529,10 @@ func TestListGroups_TokenLadderFollowsGroupToggle(t *testing.T) {
 	// 同一渠道挂开启/关闭阶梯的两个分组：实付档位随分组开关，官方阶梯不受影响。
 	channels := []Channel{{
 		ID: 1, Name: "ch", Status: StatusActive, GroupIDs: []int64{10, 20},
-		ModelPricing: []ChannelModelPricing{{Platform: PlatformOpenAI, Models: []string{"gpt-5.4"}, BillingMode: BillingModeToken}},
+		ModelPricing: []ChannelModelPricing{{
+			Platform: PlatformOpenAI, Models: []string{"gpt-5.4"}, BillingMode: BillingModeToken,
+			FastMultiplier: testPtrFloat64(1.75),
+		}},
 	}}
 	groups := []Group{
 		{ID: 10, Name: "on", Platform: PlatformOpenAI, RateMultiplier: 1, LongContextPricingEnabled: true},
@@ -562,6 +565,7 @@ func TestListGroups_TokenLadderFollowsGroupToggle(t *testing.T) {
 	require.InDelta(t, 2.5e-6, *offModel.Pricing.InputPrice, 1e-15)
 
 	for _, m := range []PlazaModel{onModel, offModel} {
+		require.Equal(t, testPtrFloat64(1.75), m.Pricing.FastMultiplier, "渠道 Fast 倍率不随长上下文开关变化")
 		require.NotNil(t, m.OfficialPricing)
 		require.Len(t, m.OfficialPricing.Intervals, 2, "官方阶梯不受分组开关影响")
 		require.InDelta(t, 5e-6, *m.OfficialPricing.Intervals[1].InputPrice, 1e-15)
@@ -594,6 +598,7 @@ func TestListGroups_GeminiCatalogLadderShownWholeRequest(t *testing.T) {
 
 func TestListGroups_GroupTokenCardOverridesChannelPricing(t *testing.T) {
 	channels := []Channel{plazaPricedChannel(1, "ch", []int64{10}, PlatformAnthropic, "claude-sonnet-4")}
+	channels[0].ModelPricing[0].FastMultiplier = testPtrFloat64(2)
 	groups := []Group{{
 		ID: 10, Name: "g", Platform: PlatformAnthropic, RateMultiplier: 1, LongContextPricingEnabled: true,
 		ModelPricing: []ChannelModelPricing{{Models: []string{"claude-sonnet-*"}, BillingMode: BillingModeToken, InputPrice: testPtrFloat64(1e-6)}},
@@ -604,6 +609,7 @@ func TestListGroups_GroupTokenCardOverridesChannelPricing(t *testing.T) {
 	m := out[0].Models[0]
 	require.InDelta(t, 1e-6, *m.Pricing.InputPrice, 1e-15, "分组价卡优先于渠道平价")
 	require.InDelta(t, 15e-6, *m.Pricing.OutputPrice, 1e-15, "卡未配置的项回落目录价")
+	require.Nil(t, m.Pricing.FastMultiplier, "分组价卡覆盖渠道后，不应展示渠道 Fast 倍率")
 	require.Empty(t, m.Pricing.Intervals)
 }
 
