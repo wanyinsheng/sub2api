@@ -703,6 +703,7 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    reload: '刷新模型列表',
     cards: '模型卡片',
     compare: '价格对比',
     count: '{count} 个模型',
@@ -768,8 +769,7 @@ export default {
       perImage: '按图片计费'
     },
     nav: {
-      login: '登录',
-      backToDashboard: '回到后台'
+      login: '登录'
     }
   },
 

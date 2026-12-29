@@ -698,6 +698,7 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    reload: 'Refresh models',
     cards: 'Model cards',
     compare: 'Compare prices',
     count: '{count} models',
@@ -764,8 +765,7 @@ export default {
       perImage: 'Per image'
     },
     nav: {
-      login: 'Sign In',
-      backToDashboard: 'Back to Console'
+      login: 'Sign In'
     }
   },
 

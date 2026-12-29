@@ -15,7 +15,7 @@
 
     <!-- 未登录提示 -->
     <p
-      v-if="!isAuthenticated"
+      v-if="!embedded"
       class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-dark-500"
     >
       <Icon name="infoCircle" size="xs" class="h-3.5 w-3.5" />
@@ -23,16 +23,23 @@
     </p>
 
     <!-- 加载/错误/空 -->
-    <div v-if="loading" class="flex min-h-[240px] items-center justify-center">
+    <div v-if="loading" role="status" class="flex min-h-[240px] items-center justify-center">
+      <span class="sr-only">{{ t('modelPlaza.loading') }}</span>
       <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
     </div>
     <div
-      v-else-if="error"
-      class="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center text-sm text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+      v-else-if="error || !groupOptions.length"
+      class="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center text-sm"
     >
-      {{ t('modelPlaza.loadFailed') }}
+      <p :role="error ? 'alert' : 'status'" :class="error ? 'text-red-600 dark:text-red-300' : 'text-gray-500 dark:text-dark-300'">
+        {{ t(error ? 'modelPlaza.loadFailed' : 'modelPlaza.empty') }}
+      </p>
+      <button type="button" class="btn btn-secondary" @click="emit('refresh')">
+        <Icon name="refresh" size="sm" aria-hidden="true" />
+        {{ t('modelPlaza.reload') }}
+      </button>
     </div>
-    <template v-else-if="groupOptions.length">
+    <template v-else>
       <!-- 筛选区:平台 → 分组 → 倍率 -->
       <PlazaFilterBar
         :platforms="platforms"
@@ -67,6 +74,13 @@
               </svg>
             </button>
           </div>
+          <button
+            type="button" class="btn btn-secondary h-10 w-10 !p-0"
+            :aria-label="t('modelPlaza.reload')" :title="t('modelPlaza.reload')"
+            @click="emit('refresh')"
+          >
+            <Icon name="refresh" size="sm" aria-hidden="true" />
+          </button>
         </div>
       </PlazaFilterBar>
 
@@ -84,7 +98,6 @@
         </button>
       </div>
     </template>
-    <div v-else class="py-12 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('modelPlaza.empty') }}</div>
   </div>
 </template>
 
@@ -98,7 +111,6 @@ import { hasFastPrice } from './plazaPricing'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
   response: ModelPlazaResponse | null
@@ -108,9 +120,8 @@ const props = defineProps<{
   embedded?: boolean
 }>()
 
+const emit = defineEmits<{ refresh: [] }>()
 const { t } = useI18n()
-const authStore = useAuthStore()
-const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const selectedPlatform = ref<string>('all')
 const selectedGroupId = ref<number | 'all'>('all')
@@ -122,10 +133,14 @@ const fast = ref(false)
 const hasFast = computed(() => props.response?.groups.some(g => g.models.some(hasFastPrice)))
 watch(hasFast, enabled => { if (!enabled) fast.value = false })
 
-function resetFilters() {
+function resetDimensions() {
   selectedPlatform.value = 'all'
   selectedGroupId.value = 'all'
   selectedRate.value = 'all'
+}
+
+function resetFilters() {
+  resetDimensions()
   searchQuery.value = ''
 }
 
@@ -158,24 +173,19 @@ const rates = computed(() =>
   [...new Set((props.response?.groups ?? []).map(effectiveRate))].sort((a, b) => a - b)
 )
 
-/** 数据刷新后选中的倍率可能不复存在,重置为全部。 */
-watch(rates, (list) => {
-  if (selectedRate.value !== 'all' && !list.includes(selectedRate.value)) {
-    selectedRate.value = 'all'
-  }
+// 分组权限或倍率刷新后，原筛选组合可能失效。保留搜索词以及仍有效的筛选。
+watch(() => props.response?.groups, (groups) => {
+  if (!groups?.some(matchesFilters)) resetDimensions()
 })
 
+function matchesFilters(group: ModelPlazaGroup) {
+  return (selectedPlatform.value === 'all' || selectedPlatform.value === group.platform) &&
+    (selectedGroupId.value === 'all' || selectedGroupId.value === group.id) &&
+    (selectedRate.value === 'all' || selectedRate.value === effectiveRate(group))
+}
+
 const filteredGroups = computed(() => {
-  let groups = props.response?.groups ?? []
-  if (selectedPlatform.value !== 'all') {
-    groups = groups.filter((g) => g.platform === selectedPlatform.value)
-  }
-  if (selectedGroupId.value !== 'all') {
-    groups = groups.filter((g) => g.id === selectedGroupId.value)
-  }
-  if (selectedRate.value !== 'all') {
-    groups = groups.filter((g) => effectiveRate(g) === selectedRate.value)
-  }
+  let groups = (props.response?.groups ?? []).filter(matchesFilters)
   // 模型名搜索:分组内只留命中的模型,整组无命中则隐藏该分组。
   const normalize = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, '')
   const q = normalize(searchQuery.value)
