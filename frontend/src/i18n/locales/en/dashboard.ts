@@ -714,6 +714,7 @@ export default {
     loadFailed: 'Failed to load model plaza',
     noSearchResult: 'No matching models',
     anonymousHint: 'Sign in to see your exclusive groups and personal rates',
+    previewHint: 'Public models and prices are shown for reference. Your account does not have access to these models.',
     filters: {
       platformLabel: 'Platform',
       groupLabel: 'Group',

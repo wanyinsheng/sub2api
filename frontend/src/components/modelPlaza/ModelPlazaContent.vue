@@ -40,6 +40,13 @@
       </button>
     </div>
     <template v-else>
+      <p
+        v-if="previewOnly"
+        class="flex items-start gap-2 text-sm text-gray-600 dark:text-dark-300"
+      >
+        <Icon name="infoCircle" size="sm" class="mt-0.5 shrink-0 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+        {{ t('modelPlaza.previewHint') }}
+      </p>
       <!-- 筛选区:平台 → 分组 → 倍率 -->
       <PlazaFilterBar
         :platforms="platforms"
@@ -130,7 +137,11 @@ const searchQuery = ref('')
 
 const view = ref<'cards' | 'compare'>('cards')
 const fast = ref(false)
-const hasFast = computed(() => props.response?.groups.some(g => g.models.some(hasFastPrice)))
+const previewOnly = computed(() => props.response?.groups.length === 0 && !!props.response.public_preview_groups?.length)
+const displayGroups = computed(() =>
+  (previewOnly.value ? props.response?.public_preview_groups : props.response?.groups) ?? []
+)
+const hasFast = computed(() => displayGroups.value.some(g => g.models.some(hasFastPrice)))
 watch(hasFast, enabled => { if (!enabled) fast.value = false })
 
 function resetDimensions() {
@@ -156,11 +167,11 @@ function effectiveRate(g: ModelPlazaGroup): number {
 }
 
 const platforms = computed(() =>
-  [...new Set((props.response?.groups ?? []).map((g) => g.platform).filter(Boolean))].sort()
+  [...new Set(displayGroups.value.map((g) => g.platform).filter(Boolean))].sort()
 )
 
 const groupOptions = computed(() =>
-  (props.response?.groups ?? []).map((g) => ({
+  displayGroups.value.map((g) => ({
     id: g.id,
     name: g.name,
     platform: g.platform,
@@ -170,12 +181,12 @@ const groupOptions = computed(() =>
 
 /** 全量生效倍率;当前组合下不可用的项由 FilterBar 置灰而非隐藏。 */
 const rates = computed(() =>
-  [...new Set((props.response?.groups ?? []).map(effectiveRate))].sort((a, b) => a - b)
+  [...new Set(displayGroups.value.map(effectiveRate))].sort((a, b) => a - b)
 )
 
 // 分组权限或倍率刷新后，原筛选组合可能失效。保留搜索词以及仍有效的筛选。
-watch(() => props.response?.groups, (groups) => {
-  if (!groups?.some(matchesFilters)) resetDimensions()
+watch(displayGroups, (groups) => {
+  if (!groups.some(matchesFilters)) resetDimensions()
 })
 
 function matchesFilters(group: ModelPlazaGroup) {
@@ -185,7 +196,7 @@ function matchesFilters(group: ModelPlazaGroup) {
 }
 
 const filteredGroups = computed(() => {
-  let groups = (props.response?.groups ?? []).filter(matchesFilters)
+  let groups = displayGroups.value.filter(matchesFilters)
   // 模型名搜索:分组内只留命中的模型,整组无命中则隐藏该分组。
   const normalize = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, '')
   const q = normalize(searchQuery.value)

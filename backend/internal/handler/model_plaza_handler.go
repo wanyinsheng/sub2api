@@ -16,7 +16,8 @@ import (
 // 识别用户。可见性规则（橱窗语义，与「可用渠道」的可绑定语义不同）：
 //   - 匿名：仅非专属分组（订阅型照常展示）；
 //   - 登录：非专属分组 + user_allowed_groups 授权或持有有效订阅的专属分组；
-//     若该用户开启了公开分组限制，则公开分组同样需要落在授权集合内。
+//     开启公开分组限制时只返回授权分组。若没有可展示的分组且广场允许匿名访问，
+//     则单独提供访客也能看到的公开价目，不授予调用权限。
 type ModelPlazaHandler struct {
 	plazaService   *service.ModelPlazaService
 	apiKeyService  *service.APIKeyService
@@ -102,8 +103,9 @@ type modelPlazaGroup struct {
 
 // modelPlazaResponse 广场页响应。
 type modelPlazaResponse struct {
-	Description string            `json:"description"`
-	Groups      []modelPlazaGroup `json:"groups"`
+	Description         string            `json:"description"`
+	Groups              []modelPlazaGroup `json:"groups"`
+	PublicPreviewGroups []modelPlazaGroup `json:"public_preview_groups,omitempty"`
 }
 
 // Get 返回模型广场数据。
@@ -150,16 +152,28 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		}
 	}
 
-	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
-
-	// 广场可匿名访问，分组文案随请求语言变化，提示中间缓存按语言区分。
-	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。
+	// 同一地址的返回值包含用户授权与专属倍率，不能跨登录态复用。
+	c.Header("Cache-Control", "private, no-store")
 	c.Writer.Header().Add("Vary", "Accept-Language")
-	out := toLocalizedModelPlazaGroups(visible, userRates, c.GetHeader("Accept-Language"))
-	response.Success(c, modelPlazaResponse{
+	response.Success(c, buildModelPlazaResponse(rt, groups, allowedGroups, restrictPublicGroups, userRates, c.GetHeader("Accept-Language")))
+}
+
+func buildModelPlazaResponse(
+	rt service.ModelPlazaRuntime, groups []service.PlazaGroup,
+	allowedGroups map[int64]struct{}, restrictPublicGroups bool,
+	userRates map[int64]float64, language string,
+) modelPlazaResponse {
+	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
+	out := modelPlazaResponse{
 		Description: rt.Description,
-		Groups:      out,
-	})
+		Groups:      toLocalizedModelPlazaGroups(visible, userRates, language),
+	}
+	if restrictPublicGroups && len(visible) == 0 && !rt.RequireAuth {
+		// 复用访客筛选规则，不带专属分组和用户倍率，保留空的授权分组列表。
+		public := filterPlazaVisibleGroups(groups, nil, false)
+		out.PublicPreviewGroups = toLocalizedModelPlazaGroups(public, nil, language)
+	}
+	return out
 }
 
 // filterPlazaVisibleGroups 按登录态裁剪分组可见性。

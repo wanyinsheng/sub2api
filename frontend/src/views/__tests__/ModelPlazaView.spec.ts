@@ -45,6 +45,29 @@ beforeEach(() => {
 })
 
 describe('ModelPlazaView', () => {
+  it('shows searchable public prices for a restricted account until it gets an authorized group', async () => {
+    const preview = response(2, 3)
+    preview.groups[0].name = 'gpt'
+    preview.groups[0].models[0].name = 'gpt-6.3-astra'
+    load.mockResolvedValueOnce({ ...response(), public_preview_groups: preview.groups })
+      .mockResolvedValueOnce(response(1))
+    const page = render()
+    await flushPromises()
+    expect(page.text()).toContain('仅供查看')
+    expect(page.text()).not.toContain('暂无可展示的分组')
+    expect(page.text()).toContain('group-3')
+    await page.get('input').setValue('GPT 6.3 Astra')
+    expect(page.text()).toContain('gpt')
+    expect(page.text()).not.toContain('group-3')
+    await page.get('input').setValue('')
+    await page.get('[aria-label="刷新模型列表"]').trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('group-1')
+    expect(page.text()).not.toContain('仅供查看')
+    expect(page.text()).not.toContain('gpt')
+    page.unmount()
+  })
+
   it('reloads from error and empty states without leaving the page', async () => {
     load.mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(response()).mockResolvedValueOnce(response(1))

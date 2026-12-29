@@ -719,6 +719,7 @@ export default {
     loadFailed: '加载模型广场失败',
     noSearchResult: '没有匹配的模型',
     anonymousHint: '登录后可查看你的专属分组与专属倍率',
+    previewHint: '以下为公开模型和价格，仅供查看。当前账号暂无这些模型的调用权限。',
     filters: {
       platformLabel: '平台',
       groupLabel: '分组',

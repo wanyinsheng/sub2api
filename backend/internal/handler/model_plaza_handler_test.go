@@ -76,6 +76,39 @@ func TestFilterPlazaVisibleGroups_RestrictionDoesNotAffectAnonymous(t *testing.T
 	require.ElementsMatch(t, []int64{1, 3}, ids)
 }
 
+func TestModelPlazaRestrictedPublicPreview(t *testing.T) {
+	rt := service.ModelPlazaRuntime{Enabled: true}
+	groups := []service.PlazaGroup{
+		{ID: 2, Name: "gpt", Platform: "openai", RateMultiplier: 1,
+			Models: []service.PlazaModel{{Name: "gpt-6.3-astra", Platform: "openai"}}},
+		{ID: 3, Name: "GPT 月卡", IsExclusive: true, SubscriptionType: "subscription"},
+	}
+	rates := map[int64]float64{2: 0.5}
+	empty := map[int64]struct{}{}
+	guest := buildModelPlazaResponse(rt, groups, nil, false, nil, "zh")
+	require.Len(t, guest.Groups, 1)
+	require.Empty(t, guest.PublicPreviewGroups)
+
+	restricted := buildModelPlazaResponse(rt, groups, empty, true, rates, "zh")
+	require.Equal(t, []modelPlazaGroup{}, restricted.Groups)
+	require.Equal(t, guest.Groups, restricted.PublicPreviewGroups)
+	require.Nil(t, restricted.PublicPreviewGroups[0].UserRateMultiplier)
+	require.Equal(t, "gpt-6.3-astra", restricted.PublicPreviewGroups[0].Models[0].Name)
+
+	granted := buildModelPlazaResponse(rt, groups, map[int64]struct{}{2: {}}, true, rates, "zh")
+	require.Len(t, granted.Groups, 1)
+	require.Equal(t, 0.5, *granted.Groups[0].UserRateMultiplier)
+	require.Empty(t, granted.PublicPreviewGroups)
+
+	private := buildModelPlazaResponse(rt, groups[1:], empty, true, rates, "zh")
+	require.Empty(t, private.Groups)
+	require.Empty(t, private.PublicPreviewGroups)
+	rt.RequireAuth = true
+	locked := buildModelPlazaResponse(rt, groups, empty, true, rates, "zh")
+	require.Empty(t, locked.Groups)
+	require.Empty(t, locked.PublicPreviewGroups)
+}
+
 func TestModelPlazaHandler_NilSettingServiceFailsClosed404(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := &ModelPlazaHandler{} // settingService == nil → fail-closed
@@ -306,6 +339,7 @@ func TestModelPlazaHandler_VaryKeepsCORSOrigin(t *testing.T) {
 		r.ServeHTTP(w, req)
 
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
 		require.Equal(t, origin, w.Header().Get("Access-Control-Allow-Origin"))
 		// 共享缓存需同时按来源与语言区分，否则 A 来源的响应可能被复用给 B。
 		require.Equal(t, []string{"Origin", "Accept-Language"}, w.Header().Values("Vary"))

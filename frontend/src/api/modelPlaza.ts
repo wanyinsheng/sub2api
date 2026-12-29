@@ -86,6 +86,8 @@ export interface ModelPlazaResponse {
   /** 管理员配置的全局价格说明（Markdown）。 */
   description: string
   groups: ModelPlazaGroup[]
+  /** 无可见授权分组时的公开价目，仅用于展示。 */
+  public_preview_groups?: ModelPlazaGroup[]
 }
 
 /** 获取模型广场数据。开关未启用时后端返回 404。 */
