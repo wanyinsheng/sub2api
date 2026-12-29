@@ -72,7 +72,7 @@ function makeChannel(): Channel {
   }
 }
 
-describe('ChannelsView Ultra Fast pricing', () => {
+describe('ChannelsView service tier pricing', () => {
   let stored: Channel[]
 
   beforeEach(() => {
@@ -115,6 +115,35 @@ describe('ChannelsView Ultra Fast pricing', () => {
     multiplierInput(wrapper).dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()
   }
+
+  it('saves standard rates once even when previewing long-context Fast pricing', async () => {
+    const wrapper = await createPricingForm()
+    const panel = wrapper.get('details')
+    await panel.get('input[type="checkbox"]').setValue(true)
+    await panel.get('select').setValue('true')
+    expect(panel.get('tbody tr').text()).toContain('10.24')
+    await clickButton(wrapper, 'admin.channels.gpt.apply')
+    expect(create).not.toHaveBeenCalled()
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalled()
+    const prices = stored[0].model_pricing
+    expect(prices).toHaveLength(8)
+    expect(prices.find(entry => entry.models.includes('gpt-6.3-astra'))).toMatchObject({
+      platform: 'openai', fast_multiplier: 2,
+      input_price: 2.56e-6, output_price: 12.8e-6, cache_read_price: 1.28e-7,
+      intervals: [
+        { min_tokens: 0, max_tokens: 272000, input_price: 2.56e-6, cache_write_12h_price: 6.4e-6 },
+        { min_tokens: 272000, max_tokens: null, input_price: 5.12e-6, output_price: 19.2e-6,
+          cache_read_price: 2.56e-7, cache_write_price: 6.4e-6, cache_write_12h_price: 12.8e-6 }
+      ]
+    })
+    await clickButton(wrapper, 'common.edit')
+    await wrapper.get('#channel-form').trigger('submit')
+    await flushPromises()
+    expect(update.mock.lastCall![1].model_pricing).toEqual(prices)
+    wrapper.unmount()
+  })
 
   it('persists, reopens, updates and clears the multiplier through the real pricing card', async () => {
     const wrapper = await createPricingForm()

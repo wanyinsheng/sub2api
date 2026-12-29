@@ -102,7 +102,7 @@ func TestListAvailable_InactiveGroupIDSilentlyDropped(t *testing.T) {
 		GroupIDs: []int64{1, 99},
 	}}
 	groupRepo := &stubGroupRepoForAvailable{
-		activeGroups: []Group{{ID: 1, Name: "g1", Platform: "anthropic"}},
+		activeGroups: []Group{{ID: 1, Name: "g1", Platform: "anthropic", LongContextPricingEnabled: true}},
 	}
 	svc := newAvailableChannelService(channels, groupRepo)
 	out, err := svc.ListAvailable(context.Background())
@@ -110,6 +110,7 @@ func TestListAvailable_InactiveGroupIDSilentlyDropped(t *testing.T) {
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Groups, 1)
 	require.Equal(t, int64(1), out[0].Groups[0].ID)
+	require.True(t, out[0].Groups[0].LongContextPricingEnabled)
 }
 
 func TestListAvailable_SortedByName(t *testing.T) {
@@ -286,6 +287,19 @@ func TestFillGlobalPricingFallback_EmptyPricingFillsFromLiteLLM(t *testing.T) {
 	require.Equal(t, BillingModeImage, models[0].Pricing.BillingMode)
 	require.NotNil(t, models[0].Pricing.ImageOutputPrice)
 	require.InDelta(t, 4e-5, *models[0].Pricing.ImageOutputPrice, 1e-12)
+}
+
+func TestFillGlobalPricingFallback_PreservesFastMultiplier(t *testing.T) {
+	pricingSvc := newStubPricingServiceFromMap(map[string]*LiteLLMModelPricing{
+		"served-model": {Mode: "chat", InputCostPerToken: 1e-6},
+	})
+	models := []SupportedModel{{
+		Name: "served-model", Platform: PlatformOpenAI,
+		Pricing: &ChannelModelPricing{FastMultiplier: testPtrFloat64(2)},
+	}}
+	fillGlobalPricingFallback(pricingSvc, models)
+	require.Equal(t, testPtrFloat64(1e-6), models[0].Pricing.InputPrice)
+	require.Equal(t, testPtrFloat64(2), models[0].Pricing.FastMultiplier)
 }
 
 func TestFillGlobalPricingFallback_KeepsExistingPrice(t *testing.T) {

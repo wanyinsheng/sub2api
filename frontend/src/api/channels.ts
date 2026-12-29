@@ -14,6 +14,8 @@ export interface UserAvailableGroup {
   subscription_type: string
   /** 分组默认倍率。用户专属倍率（若有）通过 /groups/rates 获取后在前端 join。 */
   rate_multiplier: number
+  /** Only an explicit false disables channel context tiers. */
+  long_context_pricing_enabled?: boolean
   peak_rate_enabled: boolean
   peak_start: string
   peak_end: string
@@ -41,6 +43,8 @@ export interface UserPricingInterval {
 
 export interface UserSupportedModelPricing {
   billing_mode: BillingMode
+  /** Explicit model rate. Missing or null does not establish a Fast price. */
+  fast_multiplier?: number | null
   input_price: number | null
   output_price: number | null
   cache_write_price: number | null

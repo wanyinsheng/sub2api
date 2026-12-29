@@ -32,7 +32,7 @@ func TestFilterUserVisibleGroups_IntersectionOnly(t *testing.T) {
 	groups := []service.AvailableGroupRef{
 		{ID: 1, Name: "g1", Platform: "anthropic"},
 		{ID: 2, Name: "g2", Platform: "anthropic"},
-		{ID: 3, Name: "g3", Platform: "openai"},
+		{ID: 3, Name: "g3", Platform: "openai", LongContextPricingEnabled: true},
 	}
 	allowed := map[int64]struct{}{1: {}, 3: {}}
 
@@ -40,6 +40,8 @@ func TestFilterUserVisibleGroups_IntersectionOnly(t *testing.T) {
 	require.Len(t, visible, 2)
 	ids := []int64{visible[0].ID, visible[1].ID}
 	require.ElementsMatch(t, []int64{1, 3}, ids)
+	require.False(t, visible[0].LongContextPricingEnabled)
+	require.True(t, visible[1].LongContextPricingEnabled)
 }
 
 func TestToUserSupportedModels_FiltersByAllowedPlatforms(t *testing.T) {
@@ -107,18 +109,22 @@ func TestUserAvailableChannel_FieldWhitelist(t *testing.T) {
 	require.NoError(t, err)
 	var groupDecoded map[string]any
 	require.NoError(t, json.Unmarshal(rawGroup, &groupDecoded))
-	for _, key := range []string{"id", "name", "platform", "subscription_type", "rate_multiplier", "peak_rate_enabled", "peak_start", "peak_end", "peak_rate_multiplier", "is_exclusive"} {
+	for _, key := range []string{"id", "name", "platform", "subscription_type", "rate_multiplier", "peak_rate_enabled", "peak_start", "peak_end", "peak_rate_multiplier", "is_exclusive", "long_context_pricing_enabled"} {
 		_, exists := groupDecoded[key]
 		require.Truef(t, exists, "group DTO must expose %q", key)
 	}
 
+	require.Equal(t, false, groupDecoded["long_context_pricing_enabled"])
+
 	// pricing interval 白名单：不应暴露 id / sort_order。
+	fastMultiplier := 2.0
 	inputMultiplier := 2.0
 	outputMultiplier := 1.5
 	cacheWriteMultiplier := 2.0
 	cacheReadMultiplier := 2.0
 	pricing := toUserPricing(&service.ChannelModelPricing{
 		BillingMode:                service.BillingModeToken,
+		FastMultiplier:             &fastMultiplier,
 		ReasoningEffortMultipliers: map[string]float64{"high": 1.5, "max": 3},
 		Intervals: []service.PricingInterval{
 			{
@@ -129,6 +135,13 @@ func TestUserAvailableChannel_FieldWhitelist(t *testing.T) {
 		},
 	})
 	require.NotNil(t, pricing)
+	rawPricing, err := json.Marshal(pricing)
+	require.NoError(t, err)
+	var pricingDecoded map[string]any
+	require.NoError(t, json.Unmarshal(rawPricing, &pricingDecoded))
+	require.Equal(t, fastMultiplier, pricingDecoded["fast_multiplier"])
+	require.NotContains(t, pricingDecoded, "channel_id")
+	require.Nil(t, toUserPricing(&service.ChannelModelPricing{}).FastMultiplier)
 	require.Equal(t, map[string]float64{"high": 1.5, "max": 3}, pricing.ReasoningEffortMultipliers)
 	require.Len(t, pricing.Intervals, 1)
 	rawIv, err := json.Marshal(pricing.Intervals[0])

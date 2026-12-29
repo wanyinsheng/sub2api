@@ -1,4 +1,4 @@
-import type { BillingMode, ChannelTimePricing, PricingInterval } from '@/api/admin/channels'
+import type { BillingMode, ChannelModelPricing, ChannelTimePricing, PricingInterval } from '@/api/admin/channels'
 import { REASONING_EFFORT_LEVELS } from '@/constants/channel'
 
 type TranslateFn = (key: string, params?: Record<string, unknown>) => string
@@ -261,6 +261,29 @@ export function formIntervalsToAPI(intervals: IntervalFormEntry[]): PricingInter
     per_request_price: toNullableNumber(iv.per_request_price),
     sort_order: iv.sort_order
   }))
+}
+
+export function channelPriceToAPI(platform: string, entry: PricingFormEntry): ChannelModelPricing {
+  return {
+    platform,
+    models: entry.models,
+    billing_mode: entry.billing_mode,
+    input_price: mTokToPerToken(entry.input_price),
+    output_price: mTokToPerToken(entry.output_price),
+    cache_write_price: mTokToPerToken(entry.cache_write_price),
+    cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
+    cache_write_12h_price: mTokToPerToken(entry.cache_write_12h_price),
+    cache_read_price: mTokToPerToken(entry.cache_read_price),
+    fast_multiplier: entry.fast_multiplier != null && entry.fast_multiplier !== '' ? Number(entry.fast_multiplier) : null,
+    flex_multiplier: entry.flex_multiplier != null && entry.flex_multiplier !== '' ? Number(entry.flex_multiplier) : null,
+    ultrafast_multiplier: entry.ultrafast_multiplier != null && entry.ultrafast_multiplier !== '' ? Number(entry.ultrafast_multiplier) : null,
+    reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(entry.reasoning_effort_multipliers),
+    image_input_price: mTokToPerToken(entry.image_input_price),
+    image_output_price: mTokToPerToken(entry.image_output_price),
+    per_request_price: entry.per_request_price != null && entry.per_request_price !== '' ? Number(entry.per_request_price) : null,
+    intervals: formIntervalsToAPI(entry.intervals || []),
+    time_pricing: formTimePricingToAPI(entry.time_pricing)
+  }
 }
 
 // ── 模型模式冲突检测 ──────────────────────────────────────

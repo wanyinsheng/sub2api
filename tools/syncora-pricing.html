@@ -22,7 +22,8 @@
   input:invalid { border-color: #b33b27 }
   section { padding: 22px; background: #fff; border: 1px solid #dfe7ea; border-radius: 15px; margin: 18px 0 }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 14px; margin: 15px 0 }
-  .profile { flex: 1 1 240px; max-width: 370px }
+  .profile { flex: 1 1 168px }
+  .profile:first-child { flex-basis: 240px }
   .prices { width: 100%; text-align: right; border-collapse: collapse; white-space: nowrap; font-size: 14px }
   th, td { padding: 11px 9px; border-bottom: 1px solid #e4ebee }
   th:first-child, td:first-child { text-align: left; padding-left: 0 }
@@ -55,10 +56,19 @@
   </header>
   <form id="inputs">
     <section>
-      <div class="row">
-        <h2>用量与计费档位</h2>
-        <label class="profile">TokenFlux 模型与上下文档位<select id="model"></select></label>
+      <h2>用量与计费档位</h2>
+      <div class="row hint">
+        <label class="profile">模型 ID<select id="model"></select></label>
+        <label class="profile">单次请求上下文<select id="context">
+          <option value="standard">标准 · ≤ 272k</option>
+          <option value="long">长上下文 · &gt; 272k</option>
+        </select></label>
+        <label class="profile">服务档位<select id="speed">
+          <option value="1">标准速度</option>
+          <option value="2">Fast · 2 倍</option>
+        </select></label>
       </div>
+      <p class="hint">长上下文按输入和缓存 2 倍、输出 1.5 倍计费，可与 Fast 叠加。codex-auto-review 与 gpt-6.2-sol 同价。</p>
       <div class="row hint">
         <div class="row" id="presets">
           <button type="button" data-mix="190000,10000,800000">高缓存</button>
@@ -68,16 +78,18 @@
         <button type="reset">恢复默认值</button>
       </div>
       <div class="grid" id="tokens"></div>
-      <p>填写各项 Token 数。输入需扣除已单列的缓存，思考已含在输出时只计一次。不同上下文档位请分开测算。</p>
+      <p>填入同档位的累计 Token 数。输入需扣除已单列的缓存，思考已含在输出时只计一次。</p>
+    </section>
+    <section>
+      <h2>定价与成本</h2>
+      <p class="hint">Syncora <b>充值 1 元到账 1 积分</b>。分项单价按 TokenFlux 人民币标价乘以定价系数，默认八折。旧价按每百万 Token 3 元对照。</p>
       <div class="grid">
-        <label>上游积分 / 元<input id="exchange" type="number" min="0.0001" step="any" value="10" required></label>
-        <label>Syncora 积分 / 元<input id="credit" type="number" min="0.0001" step="any" value="5" required></label>
-        <label>现价积分 / 百万<input id="flat" type="number" min="0.0001" step="any" value="15" required></label>
+        <label>定价系数<input id="factor" type="number" min="0.01" step="any" value="0.8" required></label>
         <label>月卡售价（元）<input id="plan" type="number" min="0.01" step="any" value="99" required></label>
-        <label>月卡积分<input id="quota" type="number" min="0.0001" step="any" value="540" required></label>
-        <label>新售价 / 上游成本<input id="factor" type="number" min="0.01" step="any" value="1.6" required></label>
+        <label>月卡积分<input id="quota" type="number" min="0.0001" step="any" value="108" required></label>
+        <label>实际采购上游积分 / 元<input id="exchange" type="number" min="0.0001" step="any" value="10" required></label>
       </div>
-      <p>默认按上游普通充值测算。若使用上游套餐，请按预计实际用掉的积分除以套餐实付金额填写「上游积分 / 元」。</p>
+      <p>TokenFlux 人民币标价按每元 10 个上游积分换算。若采购上游套餐，填入预计用掉的上游积分除以实付金额，仅影响成本和毛利。</p>
     </section>
   </form>
   <p role="alert" id="error"></p>
@@ -90,7 +102,7 @@
     </div>
     <div class="scroll">
       <table class="prices">
-        <thead><tr><th>计费方案</th><th>扣除积分</th><th>折合收入</th><th>元 / 百万 Token</th><th>毛利率</th><th>月卡可用 Token</th></tr></thead>
+        <thead><tr><th>计费方案</th><th>扣除积分</th><th>折合收入</th><th>元 / 百万 Token</th><th>毛利</th><th>毛利率</th><th>月卡可用 Token</th></tr></thead>
         <tbody id="plans"></tbody>
       </table>
     </div>
@@ -99,7 +111,7 @@
     <div class="stack" id="stack"></div><div class="legend" id="legend"></div>
     <div class="scroll hint">
       <table class="prices">
-        <thead><tr><th>每百万 Token</th><th>上游推理积分</th><th>成本（元）</th><th>新价积分</th><th>新价（元）</th></tr></thead>
+        <thead><tr><th>每百万 Token</th><th>上游推理积分</th><th>TokenFlux 标价</th><th>采购成本</th><th>Syncora 积分</th></tr></thead>
         <tbody id="rates"></tbody>
       </table>
     </div>
@@ -107,18 +119,22 @@
   <p>参考 <a href="https://tokenflux.com/models">TokenFlux 模型广场</a> 与 <a href="https://docs.tokenflux.dev/docs/tokenflux/billing.html">计费说明</a>。表内为 ChatGPT 组报价快照（2026-12-29），已含分组倍率。仅涵盖列出的文本计费档位，不含其他服务费。预设为模拟用量。</p>
 </main>
 <script>
-  // Per million tokens. The group multiplier is already included in each rate.
+  // TokenFlux points per million tokens, including the ChatGPT group multiplier.
+  const astra = [32, 160, 1.6, 40, 80]
+  const sol = [8, 40, 0.4, 10, 20]
   const models = {
-    'GPT-6.3 Astra · 0–272k': [32, 160, 1.6, 40, 80],
-    'GPT-6.3 Astra · 272k+': [64, 240, 3.2, 80, 160],
-    'GPT-6.3 Astra · Fast · 0–272k': [64, 320, 3.2, 80, 160],
-    'GPT-6.2 Astra · 0–272k': [32, 160, 1.6, 40, 80],
-    'GPT-6 Astra · 0–272k': [40, 200, 4, 50, 100],
-    'GPT-6.2 Sol · 0–272k': [8, 40, 0.4, 10, 20],
-    'GPT-6.1 Sol · 0–272k': [8, 40, 0.4, 10, 20],
-    'GPT-6 Sol · 0–272k': [8, 40, 0.8, 10, 20],
-    'GPT-6.1 Terra · 0–272k': [4, 20, 0.2, 5, 10]
+    'gpt-6.3-astra': astra,
+    'gpt-6.2-astra': astra,
+    'gpt-6-astra': [40, 200, 4, 50, 100],
+    'gpt-6.2-sol': sol,
+    'gpt-6.1-sol': sol,
+    'gpt-6-sol': [8, 40, 0.8, 10, 20],
+    'gpt-6.1-terra': [4, 20, 0.2, 5, 10],
+    'codex-auto-review': sol
   }
+  const listPointsPerYuan = 10
+  const legacyYuanPerMillion = 3
+  const longMultipliers = [2, 1.5, 2, 2, 2]
   const get = id => document.getElementById(id)
   const names = ['未缓存输入', '输出', '缓存读取', '写入 30 分钟', '写入 12 小时']
   const colors = ['#006f66','#d67b2c','#5084ce','#8963bc','#b24768']
@@ -129,7 +145,7 @@
   ).join('')
   const fields = Array.from(get('tokens').querySelectorAll('input'))
   const number = (v, digits = 2) => v.toLocaleString('zh-CN', { maximumFractionDigits: digits })
-  const money = v => '¥' + (v > 0 && v < 0.0001 ? '<0.0001' : number(v, 4))
+  const money = v => (v < 0 ? '-¥' : '¥') + number(Math.abs(v), Math.abs(v) < 0.0001 ? 9 : 4)
   const sum = values => values.reduce((a, b) => a + b, 0)
   const value = id => get(id).valueAsNumber
   function render() {
@@ -139,10 +155,11 @@
     get('error').textContent = invalid ? '请填写有效数值，Token 总数需大于 0。' : ''
     get('results').hidden = invalid
     if (invalid) return
-    const rates = models[get('model').value]
+    const long = get('context').value === 'long'
+    const speed = Number(get('speed').value)
+    const rates = models[get('model').value].map((rate, i) => rate * speed * (long ? longMultipliers[i] : 1))
     const exchange = value('exchange')
-    const credit = value('credit')
-    const factor = value('factor')
+    const retail = upstreamPoints => upstreamPoints / listPointsPerYuan * value('factor')
     const quota = value('quota')
     const parts = rates.map((rate, i) => quantities[i] * rate / 1e6)
     const upstream = sum(parts)
@@ -150,21 +167,23 @@
     get('count').textContent = number(total)
     get('upstream').textContent = number(upstream, 6)
     get('cost').textContent = money(cost)
-    const current = total * value('flat') / 1e6
-    const proposed = cost * factor * credit
+    const points = retail(upstream)
     function row(label, points, monthly) {
-      const revenue = points * (monthly ? value('plan') / quota : 1 / credit)
-      const margin = 100 * (1 - cost / revenue)
-      const allowance = monthly ? number(Math.floor(total * quota / points)) : '—'
-      return '<tr><th>' + label + '</th><td>' + number(points, 6) + '</td><td>' + money(revenue) +
-        '</td><td>' + money(revenue * 1e6 / total) + '</td><td class="' + (margin < 0 ? 'loss' : 'gain') +
-        '">' + number(margin, 1) + '%</td><td>' + allowance + '</td></tr>'
+      const revenue = monthly ? points * value('plan') / quota : points
+      const profit = revenue - cost
+      const margin = 100 * profit / revenue
+      // Remove floating-point noise before flooring exact whole-token allowances.
+      const allowance = monthly ? number(Math.floor(Number((total * quota / points).toPrecision(15)))) : '—'
+      const color = profit < 0 ? 'loss' : 'gain'
+      return `<tr><th>${label}</th><td>${number(points, 9)}</td><td>${money(revenue)}</td>
+        <td>${money(revenue * 1e6 / total)}</td><td class="${color}">${money(profit)}</td>
+        <td class="${color}">${number(margin, 1)}%</td><td>${allowance}</td></tr>`
     }
-    get('plans').innerHTML = row('现价 · 充值', current, false) + row('现价 · 月卡', current, true) +
-      row('分项 · 充值', proposed, false) + row('分项 · 月卡', proposed, true)
+    get('plans').innerHTML = row('分项 · 充值', points, false) + row('分项 · 月卡', points, true) +
+      row('旧价 · 充值', total * legacyYuanPerMillion / 1e6, false)
     get('rates').innerHTML = rates.map((rate, i) => '<tr><th>' + names[i] + '</th><td>' + number(rate) +
-      '</td><td>' + money(rate / exchange) + '</td><td>' + number(rate / exchange * factor * credit, 6) +
-      '</td><td>' + money(rate / exchange * factor) + '</td></tr>').join('')
+      '</td><td>' + money(rate / listPointsPerYuan) + '</td><td>' + money(rate / exchange) +
+      '</td><td>' + number(retail(rate), 9) + '</td></tr>').join('')
     const shares = parts.map(p => 100 * p / upstream)
     get('stack').innerHTML = shares.map((s,i) => '<div style="background:' + colors[i] + ';width:' + s + '%"></div>').join('')
     get('legend').innerHTML = shares.map((s,i) => s ? '<span style="--ink:' + colors[i] + '">' + names[i] + ' ' + number(s, 1) + '%</span>' : '').join('')
