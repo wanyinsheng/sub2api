@@ -23,7 +23,7 @@
               <span>{{ t('payment.orders.cancel') }}</span>
             </button>
             <button v-if="canRequestRefund(row)" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-              <Icon name="dollar" size="sm" />
+              <Icon name="creditCard" size="sm" />
               <span>{{ t('payment.orders.requestRefund') }}</span>
             </button>
           </div>
@@ -61,8 +61,12 @@
             <span class="font-mono text-gray-900 dark:text-white">#{{ refundTarget.id }}</span>
           </div>
           <div class="mt-2 flex justify-between text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-            <span class="text-gray-900 dark:text-white">${{ refundTarget.amount.toFixed(2) }}</span>
+            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
+            <span class="text-gray-900 dark:text-white">{{ formatPaymentAmount(refundTarget.pay_amount, refundTarget.currency) }}</span>
+          </div>
+          <div class="mt-2 flex justify-between text-sm">
+            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</span>
+            <span class="text-green-700 dark:text-green-400">{{ formatBalancePoints(refundTarget.amount) }}</span>
           </div>
         </div>
         <div>
@@ -81,6 +85,8 @@
 </template>
 
 <script setup lang="ts">
+import { formatPaymentAmount } from '@/components/payment/currency'
+import { formatBalancePoints } from '@/utils/points'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -173,7 +179,7 @@ async function confirmRefund() {
 }
 
 function canRequestRefund(order: PaymentOrder): boolean {
-  if (order.status !== 'COMPLETED') return false
+  if (order.order_type !== 'balance' || order.status !== 'COMPLETED') return false
   if (!order.provider_instance_id) return false
   return refundEligibleProviders.value.has(order.provider_instance_id)
 }

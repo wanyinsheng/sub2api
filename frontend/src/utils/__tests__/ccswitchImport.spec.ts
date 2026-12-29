@@ -183,6 +183,12 @@ describe('ccswitchImport utils', () => {
 })
 
 describe('CC Switch usage script', () => {
+  it('keeps the usage endpoint point unit and never assumes a dollar balance', () => {
+    // eslint-disable-next-line no-new-func
+    const { extractor } = new Function(`return ${CC_SWITCH_USAGE_SCRIPT}`)()
+    expect(extractor({ remaining: 540, unit: '积分' })).toMatchObject({ remaining: 540, unit: '积分' })
+    expect(extractor({ balance: 5 })).toMatchObject({ remaining: 5, unit: 'pts' })
+  })
   // Mirrors CC Switch: substitute the template vars as text, evaluate, read request.url.
   function usageUrlFor(baseUrl: string): string {
     const script = CC_SWITCH_USAGE_SCRIPT.split('{{baseUrl}}').join(baseUrl).split('{{apiKey}}').join('sk-test')

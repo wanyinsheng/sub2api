@@ -7940,7 +7940,7 @@
                       v-model="form.payment_product_name_prefix"
                       type="text"
                       class="input"
-                      placeholder="Sub2API"
+                      :placeholder="DEFAULT_SITE_NAME"
                     />
                   </div>
                   <div>
@@ -7962,7 +7962,7 @@
                       class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300"
                     >
                       {{
-                        (form.payment_product_name_prefix || "Sub2API") +
+                        (form.payment_product_name_prefix || DEFAULT_SITE_NAME) +
                         " 100 " +
                         (form.payment_product_name_suffix || "CNY")
                       }}
@@ -8057,7 +8057,7 @@
                     >
                       {{
                         t("admin.settings.payment.balanceRechargePreview", {
-                          usd: formatBalanceRechargeMultiplier(
+                          points: formatBalanceRechargeMultiplier(
                             Number(form.payment_balance_recharge_multiplier) ||
                               1,
                           ),
@@ -8751,15 +8751,15 @@
                 >
                 <div class="relative">
                   <span
-                    class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    >$</span
+                    class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    >{{ pointUnit() }}</span
                   >
                   <input
                     v-model.number="form.balance_low_notify_threshold"
                     type="number"
                     min="0"
                     step="0.01"
-                    class="input pl-7"
+                    class="input pr-14"
                   />
                 </div>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -8941,6 +8941,8 @@
 </template>
 
 <script setup lang="ts">
+import { pointUnit } from '@/utils/points'
+import { DEFAULT_SITE_NAME } from "@/constants/brand";
 import { ref, reactive, computed, onMounted, watch } from "vue";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
@@ -9775,9 +9777,9 @@ const form = reactive<SettingsForm>({
   default_subscriptions: [],
   force_email_on_third_party_signup: false,
   default_user_rpm_limit: 0,
-  site_name: "Sub2API",
+  site_name: DEFAULT_SITE_NAME,
   site_logo: "",
-  site_subtitle: "Subscription to API Conversion Platform",
+  site_subtitle: "",
   api_base_url: "",
   contact_info: "",
   doc_url: "",

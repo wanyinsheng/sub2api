@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import IntervalRow from '../IntervalRow.vue'
 import type { IntervalFormEntry } from '../types'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 enableAutoUnmount(afterEach)
 const interval: IntervalFormEntry = {
   min_tokens: 0, max_tokens: null, tier_label: '', sort_order: 0,

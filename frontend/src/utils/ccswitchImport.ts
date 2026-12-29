@@ -37,7 +37,7 @@ export const CC_SWITCH_USAGE_SCRIPT = `({
     },
     extractor: function(response) {
       const remaining = response?.remaining ?? response?.quota?.remaining ?? response?.balance;
-      const unit = response?.unit ?? response?.quota?.unit ?? "USD";
+      const unit = response?.unit ?? response?.quota?.unit ?? "pts";
       return {
         isValid: response?.is_active ?? response?.isValid ?? true,
         remaining,
@@ -143,7 +143,7 @@ model = ${JSON.stringify(config.model)}
 web_search = "live"
 
 [model_providers.sub2api]
-name = "Sub2API"
+name = "Syncora"
 base_url = ${JSON.stringify(config.endpoint)}
 wire_api = "responses"
 ${transport}${buildCodexApiKeyAuthConfig(input.apiKey)}

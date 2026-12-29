@@ -295,6 +295,7 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 		} else {
 			// 重新获取用户信息以获取更新后的余额
 			if updatedUser, err := s.userRepo.GetByID(ctx, user.ID); err == nil {
+				updatedUser.SignupAPIKeyID = user.SignupAPIKeyID
 				user = updatedUser
 			}
 		}
@@ -343,7 +344,7 @@ func (s *AuthService) SendVerifyCode(ctx context.Context, email string, locale .
 	}
 
 	// 获取网站名称
-	siteName := "Sub2API"
+	siteName := defaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}
@@ -385,7 +386,7 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 	}
 
 	// 获取网站名称
-	siteName := "Sub2API"
+	siteName := defaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}
@@ -630,7 +631,7 @@ func (s *AuthService) LoginOrRegisterOAuth(ctx context.Context, email, username 
 				SignupSource: signupSource,
 			}
 
-			if err := s.userRepo.Create(ctx, newUser); err != nil {
+			if err := s.createSignupUser(ctx, newUser, s.userRepo.Create); err != nil {
 				if errors.Is(err, ErrEmailExists) {
 					// 并发场景：GetByEmail 与 Create 之间用户被创建。
 					user, err = s.userRepo.GetByEmail(ctx, email)
@@ -788,7 +789,7 @@ func (s *AuthService) loginOrRegisterOAuthWithTokenPair(ctx context.Context, ema
 				defer func() { _ = tx.Rollback() }()
 				txCtx := dbent.NewTxContext(ctx, tx)
 
-				if err := s.userRepo.Create(txCtx, newUser); err != nil {
+				if err := s.createSignupUser(txCtx, newUser, s.userRepo.Create); err != nil {
 					if errors.Is(err, ErrEmailExists) {
 						user, err = s.userRepo.GetByEmail(ctx, email)
 						if err != nil {
@@ -816,7 +817,7 @@ func (s *AuthService) loginOrRegisterOAuthWithTokenPair(ctx context.Context, ema
 					s.bindOAuthAffiliate(ctx, user.ID, affiliateCode)
 				}
 			} else {
-				if err := s.userRepo.Create(ctx, newUser); err != nil {
+				if err := s.createSignupUser(ctx, newUser, s.userRepo.Create); err != nil {
 					if errors.Is(err, ErrEmailExists) {
 						user, err = s.userRepo.GetByEmail(ctx, email)
 						if err != nil {
@@ -885,6 +886,7 @@ func (s *AuthService) applyOAuthSignupPromoCode(ctx context.Context, user *User,
 		return user
 	}
 	if updatedUser, err := s.userRepo.GetByID(ctx, user.ID); err == nil {
+		updatedUser.SignupAPIKeyID = user.SignupAPIKeyID
 		return updatedUser
 	}
 	return user
@@ -1310,11 +1312,11 @@ func (s *AuthService) createUserWithRegistrationEmailGuard(ctx context.Context, 
 //   - 并发下只有一个事务能占用成功，其余事务回滚——既不产生多余账号，也不让码被烧掉；
 //   - 事务回滚同时撤销用户创建，避免“账号已建、码被占用”的中间态。
 //
-// 无邀请码时保持原单次创建路径（不开事务）；entClient 缺失的异常配置下退化为顺序执行，
+// 无邀请码时由 createSignupUser 管理发放密钥所需的事务。未启用发放且 entClient 缺失时顺序执行，
 // 并发正确性仍由 Use 的条件更新兜底（可能产生孤儿用户，但不会放行第二个注册）。
 func (s *AuthService) createUserAndClaimInvitation(ctx context.Context, user *User, invitation *RedeemCode) error {
 	commitUser := func(execCtx context.Context) error {
-		if err := s.createUserWithRegistrationEmailGuard(execCtx, user); err != nil {
+		if err := s.createSignupUser(execCtx, user, s.createUserWithRegistrationEmailGuard); err != nil {
 			return err
 		}
 		if invitation == nil {
@@ -1579,7 +1581,7 @@ func (s *AuthService) preparePasswordReset(ctx context.Context, email, frontendB
 	}
 
 	// Get site name
-	siteName := "Sub2API"
+	siteName := defaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}

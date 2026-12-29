@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import AmountInput from '../AmountInput.vue'
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
       params && 'amount' in params ? `${key} ${String(params.amount)}` : key,
@@ -15,6 +16,17 @@ function mountInput(value: number | null = null) {
 }
 
 describe('recharge amount input', () => {
+  it('shows yuan paid and points received even without bonus tiers', () => {
+    const wrapper = mount(AmountInput, {
+      props: { modelValue: 1, amounts: [1, 10], currency: 'CNY', multiplier: 5 },
+    })
+    const one = wrapper.get('[data-testid="quick-amount-1"]')
+    expect(one.text()).toContain('¥1')
+    expect(one.get('[data-testid="quick-amount-credited"]').text()).toContain('5.00 pts')
+    expect(wrapper.get('[data-testid="quick-amount-10"]').text()).toContain('50.00 pts')
+    expect(wrapper.text()).not.toContain('$')
+  })
+
   it.each(['10abc', '10.555', '-10', '1e2'])('restores the accepted amount after rejecting %s', async (value) => {
     const wrapper = mountInput(10)
     const input = wrapper.get('input')
@@ -60,11 +72,11 @@ describe('recharge bonus hints on quick amounts', () => {
     const second = wrapper.get('[data-testid="quick-amount-500"]')
 
     expect(below.find('[data-testid="quick-amount-bonus-badge"]').exists()).toBe(false)
-    expect(below.get('[data-testid="quick-amount-credited"]').text()).toContain('$50.00')
+    expect(below.get('[data-testid="quick-amount-credited"]').text()).toContain('50.00 pts')
     expect(first.get('[data-testid="quick-amount-bonus-badge"]').text()).toBe('+20%')
-    expect(first.get('[data-testid="quick-amount-credited"]').text()).toContain('$120.00')
+    expect(first.get('[data-testid="quick-amount-credited"]').text()).toContain('120.00 pts')
     expect(second.get('[data-testid="quick-amount-bonus-badge"]').text()).toBe('+30%')
-    expect(second.get('[data-testid="quick-amount-credited"]').text()).toContain('$650.00')
+    expect(second.get('[data-testid="quick-amount-credited"]').text()).toContain('650.00 pts')
   })
 
   it('bonus mode: matches tiers by the entered amount but credits by the multiplier', () => {
@@ -74,7 +86,7 @@ describe('recharge bonus hints on quick amounts', () => {
     const button = wrapper.get('[data-testid="quick-amount-1000"]')
     expect(button.get('[data-testid="quick-amount-bonus-badge"]').text()).toBe('+30%')
     // 1000 × 0.14 = 140 base, +30% = 182
-    expect(button.get('[data-testid="quick-amount-credited"]').text()).toContain('$182.00')
+    expect(button.get('[data-testid="quick-amount-credited"]').text()).toContain('182.00 pts')
   })
 
   it('discount mode: tag reads N% OFF and the second line shows the discounted payment', () => {

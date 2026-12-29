@@ -28,11 +28,11 @@ export interface RechargeBonusQuote {
   percent: number
   /** 网关收款基数（支付币种，不含手续费）；赠金模式 = 输入金额，折扣模式 = 折后金额 */
   payBase: number
-  /** 到账基数（输入金额 × 倍率，USD），不含赠送 */
+  /** 到账基数（输入金额 × 倍率，积分），不含赠送 */
   base: number
-  /** 免费额度（USD）：赠金模式为额外赠送，折扣模式为未付费却到账的部分 */
+  /** 免费额度（积分）：赠金模式为额外赠送，折扣模式为未付费却到账的部分 */
   bonus: number
-  /** 到账总额（USD） */
+  /** 到账总额（积分） */
   credited: number
   tier: RechargeBonusTier | null
 }
@@ -208,10 +208,11 @@ export function formatRechargeBonusNumber(value: number): string {
 
 export const BALANCE_RECHARGE_MULTIPLIER_MAX_DECIMALS = 6
 
-// 余额充值倍率展示：最多 6 位小数、至少 2 位（0.140845 → "0.140845"，0.5 → "0.50"，1 → "1.00"）。
+// 余额充值倍率展示：最多 6 位小数，整数不补零。
 export function formatBalanceRechargeMultiplier(value: number): string {
   const normalized = Number.isFinite(value) && value > 0 ? value : 1
   const text = String(Number(normalized.toFixed(BALANCE_RECHARGE_MULTIPLIER_MAX_DECIMALS)))
+  if (Number.isInteger(Number(text))) return text
   const [integerPart, fractionPart = ''] = text.split('.')
   return `${integerPart}.${fractionPart.padEnd(2, '0')}`
 }

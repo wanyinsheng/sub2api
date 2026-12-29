@@ -43,7 +43,7 @@
       <div v-if="props.stats.user_cost != null" class="flex items-center gap-1">
         <span class="text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}:</span>
         <span class="font-medium text-gray-700 dark:text-gray-300">{{
-          formatCurrency(props.stats.user_cost)
+          formatPointAmount(props.stats.user_cost)
         }}</span>
       </div>
       <!-- Upstream errors (absent when ops monitoring is disabled) -->
@@ -75,7 +75,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { WindowStats } from '@/types'
-import { formatNumber, formatCurrency } from '@/utils/format'
+import { formatNumber, formatCurrency, formatPointAmount } from '@/utils/format'
 
 const props = withDefaults(
   defineProps<{

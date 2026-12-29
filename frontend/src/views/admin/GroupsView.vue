@@ -213,11 +213,11 @@
                         )
                       "
                       >{{
-                        formatUsd(usageMap.get(row.id)?.today_cost ?? 0)
+                        formatGroupCost(usageMap.get(row.id)?.today_cost ?? 0)
                       }}</span
                     >
                     <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.daily_limit_usd) }}/{{
+                      / {{ formatGroupCost(row.daily_limit_usd) }}/{{
                         t("admin.groups.limitDay")
                       }}</span
                     >
@@ -231,7 +231,7 @@
                     >·</span
                   >
                   <span v-if="row.weekly_limit_usd" class="whitespace-nowrap"
-                    >{{ formatUsd(row.weekly_limit_usd) }}/{{
+                    >{{ formatGroupCost(row.weekly_limit_usd) }}/{{
                       t("admin.groups.limitWeek")
                     }}</span
                   >
@@ -241,7 +241,7 @@
                     >·</span
                   >
                   <span v-if="row.monthly_limit_usd" class="whitespace-nowrap"
-                    >{{ formatUsd(row.monthly_limit_usd) }}/{{
+                    >{{ formatGroupCost(row.monthly_limit_usd) }}/{{
                       t("admin.groups.limitMonth")
                     }}</span
                   >
@@ -255,7 +255,7 @@
                     >{{
                       usageLoading
                         ? "—"
-                        : formatUsd(usageMap.get(row.id)?.total_cost ?? 0)
+                        : formatGroupCost(usageMap.get(row.id)?.total_cost ?? 0)
                     }}</span
                   >
                 </div>
@@ -342,9 +342,7 @@
                   t("admin.groups.usageToday")
                 }}</span>
                 <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.today_cost ?? 0)
-                  }}</span
+                  >{{ formatPoints(formatCost(usageMap.get(row.id)?.today_cost ?? 0)) }}</span
                 >
               </div>
               <div class="text-gray-500 dark:text-gray-400">
@@ -352,9 +350,7 @@
                   t("admin.groups.usageYesterday")
                 }}</span>
                 <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
-                  }}</span
+                  >{{ formatPoints(formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)) }}</span
                 >
               </div>
               <div class="text-gray-500 dark:text-gray-400">
@@ -362,9 +358,7 @@
                   t("admin.groups.usageTotal")
                 }}</span>
                 <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.total_cost ?? 0)
-                  }}</span
+                  >{{ formatPoints(formatCost(usageMap.get(row.id)?.total_cost ?? 0)) }}</span
                 >
               </div>
             </div>
@@ -428,7 +422,7 @@
                 @click="handleRateMultipliers(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
               >
-                <Icon name="dollar" size="sm" />
+                <Icon name="points" size="sm" />
                 <span class="text-xs">{{
                   t("admin.groups.rateMultipliers")
                 }}</span>
@@ -1086,7 +1080,7 @@
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="input-label">480p ($/s)</label>
+              <label class="input-label">480p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="createForm.video_price_480p"
                 type="number"
@@ -1097,7 +1091,7 @@
               />
             </div>
             <div>
-              <label class="input-label">720p ($/s)</label>
+              <label class="input-label">720p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="createForm.video_price_720p"
                 type="number"
@@ -1108,7 +1102,7 @@
               />
             </div>
             <div>
-              <label class="input-label">1080p ($/s)</label>
+              <label class="input-label">1080p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="createForm.video_price_1080p"
                 type="number"
@@ -1144,7 +1138,7 @@
                   class="block"
                 >
                   <span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
-                    {{ resolution.label }} ($/s)
+                    {{ resolution.label }} ({{ pointUnit() }}/s)
                   </span>
                   <input
                     v-model.number="createForm.video_model_prices[family.key][resolution.key]"
@@ -2693,7 +2687,7 @@
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="input-label">480p ($/s)</label>
+              <label class="input-label">480p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="editForm.video_price_480p"
                 type="number"
@@ -2704,7 +2698,7 @@
               />
             </div>
             <div>
-              <label class="input-label">720p ($/s)</label>
+              <label class="input-label">720p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="editForm.video_price_720p"
                 type="number"
@@ -2715,7 +2709,7 @@
               />
             </div>
             <div>
-              <label class="input-label">1080p ($/s)</label>
+              <label class="input-label">1080p ({{ pointUnit() }}/s)</label>
               <input
                 v-model.number="editForm.video_price_1080p"
                 type="number"
@@ -2751,7 +2745,7 @@
                   class="block"
                 >
                   <span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
-                    {{ resolution.label }} ($/s)
+                    {{ resolution.label }} ({{ pointUnit() }}/s)
                   </span>
                   <input
                     v-model.number="editForm.video_model_prices[family.key][resolution.key]"
@@ -4214,6 +4208,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatPoints, pointUnit } from '@/utils/points'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
@@ -5411,7 +5406,7 @@ const formatImagePricePreview = (value: number | string | null | undefined) => {
   if (!Number.isFinite(price) || price < 0) {
     return t("admin.groups.imagePricing.notConfigured");
   }
-  return `$${price.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
+  return formatPoints(price.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""));
 };
 
 const formatVideoPricePreview = (value: number | string | null | undefined) => {
@@ -5422,7 +5417,7 @@ const formatVideoPricePreview = (value: number | string | null | undefined) => {
   if (!Number.isFinite(price) || price < 0) {
     return t("admin.groups.videoPricing.notConfigured");
   }
-  return `$${price.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
+  return formatPoints(price.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""));
 };
 
 const buildImageFinalPricePreview = (form: ImagePricingFormState) => {
@@ -5635,8 +5630,8 @@ const formatCost = (cost: number): string => {
   return cost.toFixed(2);
 };
 
-const formatUsd = (cost: number | null | undefined): string =>
-  `$${formatCost(cost ?? 0)}`;
+const formatGroupCost = (cost: number | null | undefined): string =>
+  formatPoints(formatCost(cost ?? 0));
 
 const getQuotaUsageClass = (
   used: number,

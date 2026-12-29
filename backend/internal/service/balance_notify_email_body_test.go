@@ -22,8 +22,11 @@ func TestBuildBalanceLowEmailBody_ContainsRequiredFields(t *testing.T) {
 	// All substituted values should appear in the output.
 	require.Contains(t, body, "MySite")
 	require.Contains(t, body, "Alice")
-	require.Contains(t, body, "$3.14")
-	require.Contains(t, body, "$10.00")
+	require.Contains(t, body, "3.14 积分 / points")
+	require.Contains(t, body, "10.00 积分")
+	require.Contains(t, body, "10.00 points")
+	require.NotContains(t, body, "$")
+	require.NotContains(t, body, "USD")
 
 	// No fmt.Sprintf format error markers.
 	require.NotContains(t, body, "%!")

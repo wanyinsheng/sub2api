@@ -18,24 +18,24 @@
           </span>
         </div>
         <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.baseAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol }}{{ baseAmount.toFixed(2) }}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t(order.order_type === 'subscription' ? 'payment.orders.subscriptionAmount' : 'payment.orders.baseAmount') }}</p>
+          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(baseAmount, order.currency) }}</p>
         </div>
         <div v-if="order.fee_rate > 0">
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.fee') }} ({{ order.fee_rate }}%)</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol }}{{ feeAmount.toFixed(2) }}</p>
+          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(feeAmount, order.currency) }}</p>
         </div>
         <div>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol }}{{ order.pay_amount.toFixed(2) }}</p>
+          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(order.pay_amount, order.currency) }}</p>
         </div>
-        <div v-if="(order.bonus_amount ?? 0) > 0">
+        <div v-if="order.order_type === 'balance' && (order.bonus_amount ?? 0) > 0">
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.bonusAmount') }}</p>
-          <p class="text-sm font-medium text-amber-600 dark:text-amber-400">+{{ creditedAmountSymbol }}{{ (order.bonus_amount ?? 0).toFixed(2) }}</p>
+          <p class="text-sm font-medium text-amber-600 dark:text-amber-400">+{{ formatBalancePoints(order.bonus_amount ?? 0) }}</p>
         </div>
-        <div v-if="order.amount !== order.pay_amount || (order.bonus_amount ?? 0) > 0">
+        <div v-if="order.order_type === 'balance'">
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ order.amount.toFixed(2) }}</p>
+          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatOrderAmount(order, order.amount) }}</p>
         </div>
         <div>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p>
@@ -80,8 +80,8 @@
         </h4>
         <div class="grid grid-cols-2 gap-2 text-sm">
           <div>
-            <span class="text-red-600 dark:text-red-400">{{ t('payment.admin.refundAmount') }}:</span>
-            <span class="ml-1 font-medium text-red-700 dark:text-red-300">{{ creditedAmountSymbol }}{{ order.refund_amount.toFixed(2) }}</span>
+            <span class="text-red-600 dark:text-red-400">{{ t(order.order_type === 'subscription' ? 'payment.admin.planRefundAmount' : 'payment.admin.refundPoints') }}:</span>
+            <span class="ml-1 font-medium text-red-700 dark:text-red-300">{{ formatOrderAmount(order, order.refund_amount) }}</span>
           </div>
           <div v-if="order.refund_reason" class="col-span-2">
             <span class="text-red-600 dark:text-red-400">{{ t('payment.admin.refundReason') }}:</span>
@@ -118,12 +118,13 @@
 </template>
 
 <script setup lang="ts">
+import { formatBalancePoints } from '@/utils/points'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { PaymentOrder } from '@/types/payment'
 import { statusBadgeClass, canRefund as canRefundStatus, formatOrderDateTime } from '@/components/payment/orderUtils'
-import { currencySymbol } from '@/components/payment/currency'
+import { formatOrderAmount, formatPaymentAmount } from '@/components/payment/currency'
 
 const { t } = useI18n()
 
@@ -132,11 +133,7 @@ const props = defineProps<{
   order: PaymentOrder | null
 }>()
 
-const creditedAmountSymbol = currencySymbol('USD')
-
-const paymentAmountSymbol = computed(() => currencySymbol(props.order?.currency))
-
-/** 充值金额 (base amount before fee) = pay_amount - fee = pay_amount / (1 + fee_rate/100) */
+/** 支付本金 = pay_amount / (1 + fee_rate/100) */
 const baseAmount = computed(() => {
   if (!props.order) return 0
   const feeRate = Number(props.order.fee_rate) || 0

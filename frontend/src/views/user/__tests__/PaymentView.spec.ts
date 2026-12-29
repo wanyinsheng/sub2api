@@ -5,6 +5,7 @@ import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
+import { i18n } from '@/i18n'
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
 import type { CheckoutInfoResponse, MethodLimit, SubscriptionPlan } from '@/types/payment'
@@ -375,16 +376,28 @@ describe('PaymentView subscription plan grid', () => {
 })
 
 describe('PaymentView recharge rate preview', () => {
-  it('uses the selected payment method currency in both locale templates', async () => {
-    translate.mockClear()
+  const originalLocale = i18n.global.locale.value
+
+  afterEach(() => {
+    translate.mockImplementation((key: string) => key)
+    i18n.global.locale.value = originalLocale
+  })
+
+  it.each([
+    { locale: 'zh', currency: 'CNY', multiplier: 5, rate: '充值 1 元到账 5 积分', points: '5.00 积分' },
+    { locale: 'en', currency: 'USD', multiplier: 0.5, rate: 'Top up 1 USD to receive 0.50 points', points: '0.50 pts' },
+  ])('shows the $currency payment separately from points credited in $locale', async ({ locale, currency, multiplier, rate, points }) => {
+    i18n.global.setLocaleMessage(locale, locale === 'zh' ? zh : en)
+    i18n.global.locale.value = locale
+    translate.mockImplementation((key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {}))
     routeState.path = '/purchase'
     routeState.query = {}
     getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture({
-      balance_recharge_multiplier: 0.5,
+      balance_recharge_multiplier: multiplier,
       methods: {
         stripe: {
           ...checkoutInfoFixture().data.methods.wxpay,
-          currency: 'USD',
+          currency,
         },
       },
     }))
@@ -393,21 +406,25 @@ describe('PaymentView recharge rate preview', () => {
       global: {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
+          AmountInput: false,
           Teleport: true,
           Transition: false,
         },
       },
     })
     await flushPromises()
-    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 10)
+    const input = wrapper.getComponent(AmountInput)
+    await input.get('input').setValue('1')
     await flushPromises()
 
-    expect(translate).toHaveBeenCalledWith('payment.rechargeRatePreview', {
-      currency: 'USD',
-      usd: '0.50',
-    })
-    expect(en.payment.rechargeRatePreview).toBe('Current rate: 1 {currency} = {usd} USD')
-    expect(zh.payment.rechargeRatePreview).toBe('当前倍率：1 {currency} = {usd} USD')
+    expect(wrapper.get('[data-testid="recharge-rate"]').text()).toBe(rate)
+    expect(wrapper.get('[data-testid="recharge-credited-row"] span:last-child').text()).toBe(points)
+    expect(wrapper.get('button.btn').text()).toContain(formatPaymentAmount(1, currency))
+    if (locale === 'zh') {
+      expect(input.get('[data-testid="quick-amount-10"] [data-testid="quick-amount-credited"]').text()).toBe('到账 50.00 积分')
+      expect(wrapper.text()).not.toMatch(/\$|USD|pts/)
+    }
+    wrapper.unmount()
   })
 })
 

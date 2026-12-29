@@ -85,9 +85,9 @@ describe('rechargeBonus helpers', () => {
 
   it('quotes threshold by payment amount and bonus by credited base', () => {
     expect(quoteRechargeBonus(tiers, 100)).toMatchObject({ percent: 20, base: 100, bonus: 20, credited: 120 })
-    // 1000 CNY × 0.14 = 140 USD base; threshold matched by the entered 1000 → 35%
+    // 1000 CNY × 0.14 = 140 points base; threshold matched by the entered 1000 → 35%
     expect(quoteRechargeBonus(tiers, 1000, 0.14)).toMatchObject({ percent: 35, base: 140, bonus: 49, credited: 189 })
-    // 700 CNY → 98 USD base; matched by 700 → 30%
+    // 700 CNY → 98 points base; matched by 700 → 30%
     expect(quoteRechargeBonus(tiers, 700, 0.14)).toMatchObject({ percent: 30, base: 98, bonus: 29.4, credited: 127.4 })
     expect(quoteRechargeBonus(tiers, 50)).toMatchObject({ percent: 0, base: 50, bonus: 0, credited: 50, tier: null })
     expect(quoteRechargeBonus([], 100)).toMatchObject({ percent: 0, bonus: 0, credited: 100 })
@@ -97,7 +97,7 @@ describe('rechargeBonus helpers', () => {
     expect(quoteRechargeBonus(tiers, 500, { mode: 'discount' })).toMatchObject({
       mode: 'discount', percent: 30, payBase: 350, base: 500, bonus: 150, credited: 500,
     })
-    // 倍率 0.14：1000 CNY 到账 140 USD，35% off 实付 650 CNY，免费部分 140 − 91 = 49 USD
+    // 倍率 0.14：1000 CNY 到账 140 points，35% off 实付 650 CNY，免费部分 140 − 91 = 49 points
     expect(quoteRechargeBonus(tiers, 1000, { mode: 'discount', multiplier: 0.14 })).toMatchObject({
       percent: 35, payBase: 650, base: 140, bonus: 49, credited: 140,
     })
@@ -144,8 +144,8 @@ describe('rechargeBonus helpers', () => {
     expect(formatBalanceRechargeMultiplier(0.140845)).toBe('0.140845')
     expect(formatBalanceRechargeMultiplier(0.15)).toBe('0.15')
     expect(formatBalanceRechargeMultiplier(0.5)).toBe('0.50')
-    expect(formatBalanceRechargeMultiplier(1)).toBe('1.00')
+    expect(formatBalanceRechargeMultiplier(1)).toBe('1')
     expect(formatBalanceRechargeMultiplier(0.1408454)).toBe('0.140845')
-    expect(formatBalanceRechargeMultiplier(Number.NaN)).toBe('1.00')
+    expect(formatBalanceRechargeMultiplier(Number.NaN)).toBe('1')
   })
 })

@@ -7,6 +7,22 @@ describe('formatPaymentAmount', () => {
     expect(formatPaymentAmount(100, 'KRW', 'en-US')).not.toContain('.00')
     expect(formatPaymentAmount(100, 'HKD', 'en-US')).toContain('.00')
   })
+
+  it.each([
+    ['USD', '$'],
+    ['HKD', 'HK$'],
+    ['AUD', 'A$'],
+    ['CAD', 'C$'],
+    ['SGD', 'S$'],
+    ['NZD', 'NZ$'],
+  ])('distinguishes %s from other dollar payments', (currency, symbol) => {
+    expect(formatPaymentAmount(1234.5, currency, 'en-US')).toBe(`${symbol}1,234.50`)
+  })
+
+  it('preserves localized grouping, signs and currency placement', () => {
+    expect(formatPaymentAmount(1234.5, 'hkd', 'zh-CN')).toBe('HK$1,234.50')
+    expect(formatPaymentAmount(-1234.5, 'CAD', 'de-DE')).toMatch(/^-1\.234,50\sC\$$/)
+  })
 })
 
 describe('currencySymbol', () => {

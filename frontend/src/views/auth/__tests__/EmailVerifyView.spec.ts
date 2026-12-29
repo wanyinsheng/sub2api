@@ -800,7 +800,10 @@ describe('EmailVerifyView', () => {
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it('keeps the normal email registration flow unchanged', async () => {
+  it.each([
+    [{}, '/dashboard'],
+    [{ signup_api_key_id: 42 }, { path: '/keys', state: { signupKeyId: 42 } }]
+  ] as const)('routes verified registration according to the issued key %j', async (registered, destination) => {
     sessionStorage.setItem(
       'register_data',
       JSON.stringify({
@@ -810,7 +813,7 @@ describe('EmailVerifyView', () => {
         invitation_code: 'INVITE',
       })
     )
-    registerMock.mockResolvedValue({})
+    registerMock.mockResolvedValue(registered)
 
     const wrapper = mount(EmailVerifyView, {
       global: {
@@ -839,7 +842,7 @@ describe('EmailVerifyView', () => {
       invitation_code: 'INVITE',
     })
     expect(apiClientPostMock).not.toHaveBeenCalled()
-    expect(pushMock).toHaveBeenCalledWith('/dashboard')
+    expect(pushMock).toHaveBeenCalledWith(destination)
   })
 
   it('does not require another Tencent proof for final email registration', async () => {

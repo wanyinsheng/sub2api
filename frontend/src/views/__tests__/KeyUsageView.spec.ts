@@ -127,8 +127,9 @@ describe('KeyUsageView daily detail', () => {
           limit: 10,
           used: 1,
           remaining: 9,
-          unit: 'USD',
+          unit: '积分',
         },
+        rate_limits: [{ window: '5h', used: 0.25, limit: 5 }],
         usage: {
           today: {
             requests: 1,
@@ -248,7 +249,12 @@ describe('KeyUsageView daily detail', () => {
     expect(text).toContain('200')
     expect(text).toContain('30')
     expect(text).toContain('10')
-    expect(text).toContain('$0.12')
+    expect(text).toContain('0.12 pts')
+    expect(text).toContain('1.00 / 10.00 pts')
+    expect(text).toContain('9.00 pts')
+    expect(text.split('0.25 / 5.00 pts')).toHaveLength(3)
+    expect(text).not.toMatch(/\$|USD|pts\s*\//)
+    expect(wrapper.findAll('icon-stub[name="points"]')).toHaveLength(2)
 
     wrapper.unmount()
   })
@@ -332,6 +338,29 @@ describe('KeyUsageView subscription feature flag', () => {
 
     expect(wrapper.text()).toContain('Subscription Type')
     expect(wrapper.text()).toContain('Wallet Balance')
+    expect(wrapper.text()).toContain('5.50 pts')
+    wrapper.unmount()
+  })
+
+  it('labels subscription limits once each in the ring cards and detail rows', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        mode: 'unrestricted', isValid: true, planName: 'Plan',
+        subscription: {
+          daily_usage_usd: 0, daily_limit_usd: 540,
+          weekly_usage_usd: 1.23, weekly_limit_usd: 1500,
+          monthly_usage_usd: 4.5, monthly_limit_usd: 3000,
+        },
+      }),
+    }))
+    const wrapper = await mountAndQuery()
+    const text = wrapper.text()
+    for (const pair of ['0.00 / 540.00 pts', '1.23 / 1500.00 pts', '4.50 / 3000.00 pts']) {
+      expect(text.split(pair)).toHaveLength(3)
+    }
+    expect(text).not.toMatch(/\$|pts\s*\//)
+    expect(wrapper.findAll('icon-stub[name="points"]')).toHaveLength(3)
     wrapper.unmount()
   })
 

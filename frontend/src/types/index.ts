@@ -65,6 +65,7 @@ export interface UserProfileSourceContext {
 
 export interface User {
   id: number
+  signup_api_key_id?: number
   username: string
   email: string
   avatar_url?: string | null

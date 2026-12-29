@@ -179,6 +179,20 @@ describe('RegisterView', () => {
     expect(pushMock).toHaveBeenCalledWith('/dashboard')
   })
 
+  it('takes a newly issued GPT key straight to import without putting the key in the URL', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
+    registerMock.mockResolvedValueOnce({ signup_api_key_id: 21 })
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('new@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(pushMock).toHaveBeenCalledWith({ path: '/keys', state: { signupKeyId: 21 } })
+    wrapper.unmount()
+  })
+
   it('requires matching confirmation before storing only the registration fields for email verification', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings,

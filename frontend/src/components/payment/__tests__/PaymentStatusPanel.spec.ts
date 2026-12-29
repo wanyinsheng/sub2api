@@ -97,7 +97,35 @@ describe('PaymentStatusPanel', () => {
 
     expect(pollOrderStatus).toHaveBeenCalledWith(42)
     expect(wrapper.text()).toContain('payment.result.success')
+    expect(wrapper.text()).toContain('payment.orders.creditedAmount')
+    expect(wrapper.text()).toContain('88.00 pts')
     expect(wrapper.emitted('success')).toHaveLength(1)
+  })
+
+  it('shows only the gateway payment when a subscription price was converted', async () => {
+    pollOrderStatus.mockResolvedValue({
+      ...orderFactory('COMPLETED'),
+      order_type: 'subscription',
+      currency: 'CNY',
+      amount: 9.99,
+      pay_amount: 71.43,
+    })
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 42,
+        qrCode: '',
+        expiresAt: '2099-01-01T12:30:00Z',
+        paymentType: 'alipay',
+        orderType: 'subscription',
+      },
+      global: { stubs: { Icon: true } },
+    })
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.result.subscriptionSuccess')
+    expect(wrapper.text()).toContain('¥71.43')
+    expect(wrapper.text()).not.toMatch(/9\.99|pts|payment\.orders\.creditedAmount/)
+    wrapper.unmount()
   })
 
   it('shows reopen button in QR mode when payUrl is also available', async () => {
@@ -202,7 +230,6 @@ describe('PaymentStatusPanel', () => {
     const wrapper = mount(PaymentStatusPanel, {
       props: {
         orderId: 42,
-        amount: 88,
         payAmount: 88,
         qrCode: 'https://qr.alipay.com/dynamic-order-42',
         expiresAt: '2099-01-01T12:30:00Z',
@@ -233,7 +260,6 @@ describe('PaymentStatusPanel', () => {
     const wrapper = mount(PaymentStatusPanel, {
       props: {
         orderId: 42,
-        amount: 88,
         payAmount: 88,
         qrCode: 'https://qr.alipay.com/desktop-order-42',
         expiresAt: '2099-01-01T12:30:00Z',
@@ -270,7 +296,6 @@ describe('PaymentStatusPanel', () => {
     const wrapper = mount(PaymentStatusPanel, {
       props: {
         orderId: 42,
-        amount: 88,
         payAmount: 88,
         qrCode: 'https://qr.alipay.com/dynamic-order-42',
         expiresAt: '2099-01-01T12:30:00Z',
@@ -315,7 +340,6 @@ describe('PaymentStatusPanel', () => {
     const wrapper = mount(PaymentStatusPanel, {
       props: {
         orderId: 42,
-        amount: 88,
         payAmount: 88,
         qrCode: 'https://qr.alipay.com/dynamic-order-42',
         expiresAt: '2099-01-01T12:30:00Z',

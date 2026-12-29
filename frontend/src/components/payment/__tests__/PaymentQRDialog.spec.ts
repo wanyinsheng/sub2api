@@ -53,7 +53,7 @@ const paidOrder = {
   payment_type: 'alipay',
   out_trade_no: 'sub2_202606250001',
   status: 'COMPLETED',
-  order_type: 'subscription',
+  order_type: 'balance',
   created_at: '2026-06-25T10:00:00Z',
   expires_at: '2099-01-01T10:30:00Z',
   refund_amount: 0,
@@ -73,7 +73,7 @@ describe('PaymentQRDialog currency display', () => {
     vi.useRealTimers()
   })
 
-  it('uses order currency for pay_amount and USD for credited amount', async () => {
+  it('uses order currency for pay_amount and points for credited amount', async () => {
     const wrapper = mount(PaymentQRDialog, {
       props: {
         show: false,
@@ -99,7 +99,7 @@ describe('PaymentQRDialog currency display', () => {
     await flushPromises()
 
     expect(pollOrderStatus).toHaveBeenCalledWith(42)
-    expect(wrapper.text()).toContain('$100.00')
+    expect(wrapper.text()).toContain('100.00 pts')
     expect(wrapper.text()).toContain('¥108.00')
   })
 })

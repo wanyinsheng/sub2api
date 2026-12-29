@@ -147,7 +147,7 @@ func runSetupServer(rt *graceful.Runtime) {
 		addr = ln.Addr().String()
 	}
 	log.Printf("Setup wizard available at http://%s", addr)
-	log.Println("Complete the setup wizard to configure Sub2API")
+	log.Println("Complete the setup wizard to configure Syncora")
 
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)

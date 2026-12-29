@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_NAME } from '@/constants/brand'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
@@ -62,9 +63,7 @@ async function bootstrap() {
   appStore.initFromInjectedConfig()
 
   // Set document title immediately after config is loaded
-  if (appStore.siteName && appStore.siteName !== 'Sub2API') {
-    document.title = `${appStore.siteName} - AI API Gateway`
-  }
+  document.title = appStore.siteName || DEFAULT_SITE_NAME
   updateFavicon(appStore.siteLogo)
 
   await initI18n()

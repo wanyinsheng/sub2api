@@ -114,7 +114,7 @@
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >${{ formatCost(stats.today_actual_cost) }}</span
+                    >{{ formatPoints(formatCost(stats.today_actual_cost)) }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
@@ -126,7 +126,7 @@
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >${{ formatCost(stats.today_cost) }}</span
+                    >{{ formatPoints(formatCost(stats.today_cost)) }}</span
                   >
                 </p>
               </div>
@@ -150,7 +150,7 @@
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >${{ formatCost(stats.total_actual_cost) }}</span
+                    >{{ formatPoints(formatCost(stats.total_actual_cost)) }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
@@ -162,7 +162,7 @@
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >${{ formatCost(stats.total_cost) }}</span
+                    >{{ formatPoints(formatCost(stats.total_cost)) }}</span
                   >
                 </p>
               </div>
@@ -348,6 +348,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatPoints } from '@/utils/points'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -580,7 +581,7 @@ const userTrendChartData = computed(() => {
 
 // Format helpers
 const formatUserTrendValue = (value: number): string =>
-  userTrendMetric.value === 'tokens' ? formatTokens(value) : `$${formatCost(value)}`
+  userTrendMetric.value === 'tokens' ? formatTokens(value) : formatPoints(formatCost(value))
 
 const formatTokens = (value: number | undefined): string => {
   if (value === undefined || value === null) return '0'

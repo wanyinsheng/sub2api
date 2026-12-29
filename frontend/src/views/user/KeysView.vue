@@ -218,7 +218,7 @@
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ${{ usageStats[row.id].today_actual_cost.toFixed(4) }}
+                  {{ formatPoints(usageStats[row.id].today_actual_cost.toFixed(4)) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -229,7 +229,7 @@
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ${{ usageStats[row.id].total_actual_cost.toFixed(4) }}
+                  {{ formatPoints(usageStats[row.id].total_actual_cost.toFixed(4)) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -243,7 +243,7 @@
                     row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
                     'text-gray-900 dark:text-white'
                   ]">
-                    ${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}
+                    {{ formatPointQuota(row.quota_used, row.quota) }}
                   </span>
                 </div>
                 <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
@@ -265,7 +265,7 @@
             <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="space-y-1.5 min-w-[140px]">
               <!-- 5h window -->
               <div v-if="row.rate_limit_5h > 0">
-                <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center justify-between gap-2 text-xs">
                   <span class="text-gray-500 dark:text-gray-400">5h</span>
                   <span :class="[
                     'font-medium tabular-nums',
@@ -273,7 +273,7 @@
                     row.usage_5h >= row.rate_limit_5h * 0.8 ? 'text-yellow-500' :
                     'text-gray-700 dark:text-gray-300'
                   ]">
-                    ${{ row.usage_5h?.toFixed(2) || '0.00' }}/${{ row.rate_limit_5h?.toFixed(2) }}
+                    {{ formatPointQuota(row.usage_5h, row.rate_limit_5h) }}
                   </span>
                 </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
@@ -293,7 +293,7 @@
               </div>
               <!-- 1d window -->
               <div v-if="row.rate_limit_1d > 0">
-                <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center justify-between gap-2 text-xs">
                   <span class="text-gray-500 dark:text-gray-400">1d</span>
                   <span :class="[
                     'font-medium tabular-nums',
@@ -301,7 +301,7 @@
                     row.usage_1d >= row.rate_limit_1d * 0.8 ? 'text-yellow-500' :
                     'text-gray-700 dark:text-gray-300'
                   ]">
-                    ${{ row.usage_1d?.toFixed(2) || '0.00' }}/${{ row.rate_limit_1d?.toFixed(2) }}
+                    {{ formatPointQuota(row.usage_1d, row.rate_limit_1d) }}
                   </span>
                 </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
@@ -321,7 +321,7 @@
               </div>
               <!-- 7d window -->
               <div v-if="row.rate_limit_7d > 0">
-                <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center justify-between gap-2 text-xs">
                   <span class="text-gray-500 dark:text-gray-400">7d</span>
                   <span :class="[
                     'font-medium tabular-nums',
@@ -329,7 +329,7 @@
                     row.usage_7d >= row.rate_limit_7d * 0.8 ? 'text-yellow-500' :
                     'text-gray-700 dark:text-gray-300'
                   ]">
-                    ${{ row.usage_7d?.toFixed(2) || '0.00' }}/${{ row.rate_limit_7d?.toFixed(2) }}
+                    {{ formatPointQuota(row.usage_7d, row.rate_limit_7d) }}
                   </span>
                 </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
@@ -411,14 +411,14 @@
                 <Icon name="terminal" size="sm" />
                 <span class="text-xs">{{ t('keys.useKey') }}</span>
               </button>
-              <!-- Import to CC Switch Button -->
+              <!-- Key import -->
               <button
-                v-if="!publicSettings?.hide_ccs_import_button"
+                v-if="canImportCodex(row) || !publicSettings?.hide_ccs_import_button"
                 @click="importToCcswitch(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
               >
                 <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
+                <span class="text-xs">{{ t(canImportCodex(row) ? 'keys.directCodex.import' : 'keys.importToCcSwitch') }}</span>
               </button>
               <!-- Toggle Status Button -->
               <button
@@ -706,13 +706,13 @@
           <div class="space-y-4">
             <div>
               <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">{{ pointUnit() }}</span>
                 <input
                   v-model.number="formData.quota"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="input pl-7"
+                  class="input pr-14"
                   :placeholder="t('keys.quotaAmountPlaceholder')"
                 />
               </div>
@@ -723,13 +723,9 @@
             <div v-if="showEditModal && selectedKey && selectedKey.quota > 0">
               <label class="input-label">{{ t('keys.quotaUsed') }}</label>
               <div class="flex items-center gap-2">
-                <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700">
+                <div class="min-w-0 flex-1 break-words rounded-lg bg-gray-100 px-3 py-2 tabular-nums dark:bg-dark-700">
                   <span class="font-medium text-gray-900 dark:text-white">
-                    ${{ selectedKey.quota_used?.toFixed(4) || '0.0000' }}
-                  </span>
-                  <span class="mx-2 text-gray-400">/</span>
-                  <span class="text-gray-500 dark:text-gray-400">
-                    ${{ selectedKey.quota?.toFixed(2) || '0.00' }}
+                    {{ formatPointQuota(selectedKey.quota_used.toFixed(4), selectedKey.quota) }}
                   </span>
                 </div>
                 <button
@@ -772,31 +768,27 @@
             <div>
               <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
               <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">{{ pointUnit() }}</span>
                 <input
                   v-model.number="formData.rate_limit_5h"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="input pl-7"
+                  class="input pr-14"
                   :placeholder="'0'"
                 />
               </div>
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="min-w-0 flex-1 break-words rounded-lg bg-gray-100 px-3 py-2 tabular-nums dark:bg-dark-700 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'text-red-500' :
                       selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'text-yellow-500' :
                       'text-gray-900 dark:text-white'
                     ]">
-                      ${{ selectedKey.usage_5h?.toFixed(4) || '0.0000' }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ${{ selectedKey.rate_limit_5h?.toFixed(2) || '0.00' }}
+                      {{ formatPointQuota(selectedKey.usage_5h.toFixed(4), selectedKey.rate_limit_5h) }}
                     </span>
                   </div>
                 </div>
@@ -818,31 +810,27 @@
             <div>
               <label class="input-label">{{ t('keys.rateLimit1d') }}</label>
               <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">{{ pointUnit() }}</span>
                 <input
                   v-model.number="formData.rate_limit_1d"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="input pl-7"
+                  class="input pr-14"
                   :placeholder="'0'"
                 />
               </div>
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="min-w-0 flex-1 break-words rounded-lg bg-gray-100 px-3 py-2 tabular-nums dark:bg-dark-700 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'text-red-500' :
                       selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'text-yellow-500' :
                       'text-gray-900 dark:text-white'
                     ]">
-                      ${{ selectedKey.usage_1d?.toFixed(4) || '0.0000' }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ${{ selectedKey.rate_limit_1d?.toFixed(2) || '0.00' }}
+                      {{ formatPointQuota(selectedKey.usage_1d.toFixed(4), selectedKey.rate_limit_1d) }}
                     </span>
                   </div>
                 </div>
@@ -864,31 +852,27 @@
             <div>
               <label class="input-label">{{ t('keys.rateLimit7d') }}</label>
               <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">{{ pointUnit() }}</span>
                 <input
                   v-model.number="formData.rate_limit_7d"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="input pl-7"
+                  class="input pr-14"
                   :placeholder="'0'"
                 />
               </div>
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="min-w-0 flex-1 break-words rounded-lg bg-gray-100 px-3 py-2 tabular-nums dark:bg-dark-700 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'text-red-500' :
                       selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'text-yellow-500' :
                       'text-gray-900 dark:text-white'
                     ]">
-                      ${{ selectedKey.usage_7d?.toFixed(4) || '0.0000' }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ${{ selectedKey.rate_limit_7d?.toFixed(2) || '0.00' }}
+                      {{ formatPointQuota(selectedKey.usage_7d.toFixed(4), selectedKey.rate_limit_7d) }}
                     </span>
                   </div>
                 </div>
@@ -1060,7 +1044,7 @@
     <ConfirmDialog
       :show="showResetQuotaDialog"
       :title="t('keys.resetQuotaTitle')"
-      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: selectedKey?.quota_used?.toFixed(4) })"
+      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: formatPoints(selectedKey?.quota_used.toFixed(4)) })"
       :confirm-text="t('keys.reset')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -1091,38 +1075,52 @@
       @close="closeUseKeyModal"
     />
 
-    <!-- CC Switch import options -->
+    <!-- Local Codex and CC Switch import options -->
     <BaseDialog
       :show="pendingCcsRow !== null"
-      :title="t(selectingCodexTransport ? 'keys.ccsClientSelect.transportTitle' : 'keys.ccsClientSelect.title')"
+      :show-close-button="!directBusy"
+      :close-on-escape="!directBusy"
+      :close-on-click-outside="!directBusy"
+      :title="t(directRow ? 'keys.directCodex.import' : selectingCodexTransport ? 'keys.ccsClientSelect.transportTitle' : 'keys.ccsClientSelect.title')"
       width="narrow"
       @close="closeCcsClientSelect"
     >
       <div class="space-y-4">
-        <p v-if="!selectingCodexTransport" class="text-sm text-gray-600 dark:text-gray-400">
-          {{ t('keys.ccsClientSelect.description') }}
-        </p>
-        <div class="grid grid-cols-2 gap-3">
-          <button
-            v-for="option in ccsClientOptions"
-            :key="option.clientType"
-            type="button"
-            @click="handleCcsClientSelect(option.clientType)"
-            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
-          >
-            <Icon :name="option.icon" size="xl" class="text-gray-600 dark:text-gray-400" />
-            <span class="font-medium text-gray-900 dark:text-white">{{
-              t(`keys.ccsClientSelect.${option.label}`)
-            }}</span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{
-              t(`keys.ccsClientSelect.${option.label}Desc`)
-            }}</span>
-          </button>
-        </div>
+        <CodexDirectImport
+          v-if="directRow"
+          :api-key="directRow.key"
+          :base-url="publicSettings?.api_base_url || origin"
+          @busy="directBusy = $event"
+          @done="closeCcsClientSelect"
+        />
+        <template v-if="!publicSettings?.hide_ccs_import_button">
+          <h4 v-if="directRow" class="font-semibold">CC Switch</h4>
+          <p v-if="!selectingCodexTransport" class="text-sm text-gray-600 dark:text-gray-400">
+            {{ t('keys.ccsClientSelect.description') }}
+          </p>
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              v-for="option in ccsClientOptions"
+              :key="option.clientType"
+              :disabled="directBusy"
+              type="button"
+              @click="handleCcsClientSelect(option.clientType)"
+              class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
+            >
+              <Icon :name="option.icon" size="xl" class="text-gray-600 dark:text-gray-400" />
+              <span class="font-medium text-gray-900 dark:text-white">{{
+                t(`keys.ccsClientSelect.${option.label}`)
+              }}</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                t(`keys.ccsClientSelect.${option.label}Desc`)
+              }}</span>
+            </button>
+          </div>
+        </template>
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button @click="closeCcsClientSelect" class="btn btn-secondary">
+          <button :disabled="directBusy" @click="closeCcsClientSelect" class="btn btn-secondary">
             {{ t('common.cancel') }}
           </button>
         </div>
@@ -1201,6 +1199,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatPointQuota, formatPoints, pointUnit } from '@/utils/points'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1210,6 +1209,7 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
 const { t } = useI18n()
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
+import { DEFAULT_SITE_NAME } from '@/constants/brand'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1221,6 +1221,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
 	import Icon from '@/components/icons/Icon.vue'
+	import CodexDirectImport from '@/components/keys/CodexDirectImport.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -1407,6 +1408,10 @@ const showResetRateLimitDialog = ref(false)
 const showUseKeyModal = ref(false)
 const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
+const origin = window.location.origin
+const directBusy = ref(false)
+const canImportCodex = (row: ApiKey) => row.group?.platform === 'openai' || row.group?.platform === 'composite'
+const directRow = computed(() => pendingCcsRow.value && canImportCodex(pendingCcsRow.value) ? pendingCcsRow.value : null)
 const selectingCodexTransport = computed(() => pendingCcsRow.value?.group?.platform === 'openai')
 const ccsClientOptions = computed(() => {
   if (selectingCodexTransport.value) {
@@ -2059,7 +2064,7 @@ const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
   const platform = row.group?.platform || 'anthropic'
 
   const usageScript = CC_SWITCH_USAGE_SCRIPT
-  const providerName = (publicSettings.value?.site_name || 'sub2api').trim() || 'sub2api'
+  const providerName = publicSettings.value?.site_name?.trim() || DEFAULT_SITE_NAME
   const deeplink = buildCcSwitchImportDeeplink({
     baseUrl,
     platform,
@@ -2108,10 +2113,22 @@ function formatResetTime(resetAt: string | null): string {
 
 onMounted(() => {
   loadSavedColumns()
-  loadApiKeys()
+  const initialLoad = Promise.all([loadApiKeys(), loadPublicSettings()])
+  const signupKeyId = window.history.state?.signupKeyId
+  if (signupKeyId) {
+    // Consume the navigation hint once, so reload and Back never reopen the dialog.
+    const state = { ...window.history.state }
+    delete state.signupKeyId
+    window.history.replaceState(state, '')
+    void initialLoad.then(() => {
+      const key = apiKeys.value.find(row => row.id === signupKeyId)
+      if (key?.status === 'active' && canImportCodex(key) && !pendingCcsRow.value) {
+        importToCcswitch(key)
+      }
+    })
+  }
   loadGroups()
   loadUserGroupRates()
-  loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })

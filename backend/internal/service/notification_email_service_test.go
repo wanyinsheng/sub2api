@@ -39,6 +39,29 @@ func TestNotificationEmailPreviewEscapesHTMLAndSanitizesSubject(t *testing.T) {
 	require.Contains(t, preview.HTML, `href=""`)
 }
 
+func TestNotificationEmailDefaultBalanceTemplatesUsePoints(t *testing.T) {
+	svc := NewNotificationEmailService(newNotificationEmailMemorySettingRepo(), nil)
+	for _, tc := range []struct {
+		event, locale, unit, amount string
+	}{
+		{NotificationEmailEventBalanceLow, "zh", "积分", "20.00"},
+		{NotificationEmailEventBalanceLow, "en", "points", "20.00"},
+		{NotificationEmailEventBalanceRechargeSuccess, "zh", "积分", "5.00"},
+		{NotificationEmailEventBalanceRechargeSuccess, "en", "points", "5.00"},
+	} {
+		t.Run(tc.event+"/"+tc.locale, func(t *testing.T) {
+			preview, err := svc.PreviewTemplate(context.Background(), NotificationEmailPreviewInput{
+				Event: tc.event, Locale: tc.locale,
+			})
+			require.NoError(t, err)
+			require.Contains(t, preview.HTML, "<strong>12.34 "+tc.unit+"</strong>")
+			require.Contains(t, preview.HTML, "<strong>"+tc.amount+" "+tc.unit+"</strong>")
+			require.NotContains(t, preview.HTML, "$")
+			require.NotContains(t, preview.HTML, "USD")
+		})
+	}
+}
+
 func TestNotificationEmailTemplateOverrideAndRestore(t *testing.T) {
 	ctx := context.Background()
 	repo := newNotificationEmailMemorySettingRepo()

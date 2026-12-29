@@ -1,3 +1,6 @@
+import { formatBalancePoints } from '@/utils/points'
+import type { PaymentOrder } from '@/types/payment'
+
 export const DEFAULT_PAYMENT_CURRENCY = 'CNY'
 
 const PAYMENT_CURRENCY_SYMBOLS: Record<string, string> = {
@@ -45,15 +48,39 @@ function paymentCurrencyFractionDigits(currency: string): number {
 export function formatPaymentAmount(amount: number, currency?: string | null, locale?: string): string {
   const normalized = normalizePaymentCurrency(currency)
   const fractionDigits = paymentCurrencyFractionDigits(normalized)
+  const value = Number.isFinite(amount) ? amount : 0
   try {
-    return new Intl.NumberFormat(locale || undefined, {
+    const formatter = new Intl.NumberFormat(locale || undefined, {
       style: 'currency',
       currency: normalized,
       currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
-    }).format(Number.isFinite(amount) ? amount : 0)
+    })
+    // Keep regional dollar prefixes without changing locale-specific spacing or placement.
+    const symbol = currencySymbol(normalized)
+    if (symbol.length > 1 && symbol.endsWith('$')) {
+      return formatter.formatToParts(value)
+        .map(part => part.type === 'currency' ? symbol : part.value)
+        .join('')
+    }
+    return formatter.format(value)
   } catch {
-    return `${normalized} ${(Number.isFinite(amount) ? amount : 0).toFixed(fractionDigits)}`
+    return `${normalized} ${value.toFixed(fractionDigits)}`
   }
+}
+
+/** CNY gateways can convert a USD plan price. The order only records the gateway currency. */
+export function isCnySubscription(order: Pick<PaymentOrder, 'order_type' | 'currency'>): boolean {
+  return order.order_type === 'subscription' && normalizePaymentCurrency(order.currency) === DEFAULT_PAYMENT_CURRENCY
+}
+
+/** amount and refund_amount are in points or at the original plan price, before conversion. */
+export function formatOrderAmount(
+  order: Pick<PaymentOrder, 'order_type' | 'currency'> | null | undefined,
+  amount: number | undefined
+): string {
+  if (!order || amount == null) return '—'
+  if (order.order_type === 'balance') return formatBalancePoints(amount)
+  return isCnySubscription(order) ? amount.toFixed(2) : formatPaymentAmount(amount, order.currency)
 }

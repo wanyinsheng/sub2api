@@ -34,8 +34,8 @@
               <span class="h-1 w-1 shrink-0 rounded-full bg-white"></span>
             </span>
           </span>
-          <span class="block">{{ amt }}</span>
-          <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致：赠金显示到账 USD，折扣显示折后实付 -->
+          <span class="block">{{ currencySymbol(currency) }}{{ amt }}</span>
+          <!-- 显示预计到账积分，折扣活动显示折后实付 -->
           <span
             v-if="showSecondLine"
             :class="[
@@ -55,14 +55,15 @@
       </label>
       <div class="relative">
         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
-          $
+          {{ currencySymbol(currency) }}
         </span>
         <input
           type="text"
           inputmode="decimal"
           :value="customText"
           :placeholder="placeholderText"
-          class="input w-full py-3 pl-8 pr-4"
+          class="input w-full py-3 pr-4"
+          :class="currencySymbol(currency).length > 1 ? 'pl-14' : 'pl-8'"
           @input="handleInput"
         />
       </div>
@@ -71,22 +72,23 @@
 </template>
 
 <script setup lang="ts">
+import { formatBalancePoints } from '@/utils/points'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
-import { formatPaymentAmount } from './currency'
+import { currencySymbol, formatPaymentAmount } from './currency'
 
 const props = withDefaults(defineProps<{
   amounts?: number[]
   modelValue: number | null
   min?: number
   max?: number
-  /** 充值优惠阶梯（按 min_amount 升序）；为空时不显示价签与第二行 */
+  /** 充值优惠阶梯（按 min_amount 升序）；为空时不显示价签 */
   bonusTiers?: RechargeBonusTier[]
   /** 阶梯模式：bonus 赠金 / discount 折扣 */
   bonusMode?: RechargeBonusMode
-  /** 充值倍率（1 支付币种 = multiplier USD），用于计算到账金额 */
+  /** 充值倍率（1 支付币种 = multiplier 积分），用于计算到账金额 */
   multiplier?: number
   /** 支付币种（折扣模式第二行实付金额的币种与精度） */
   currency?: string
@@ -113,7 +115,7 @@ const filteredAmounts = computed(() =>
   props.amounts.filter((a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max))
 )
 
-const showSecondLine = computed(() => props.bonusTiers.length > 0)
+const showSecondLine = computed(() => props.bonusTiers.length > 0 || props.multiplier !== 1)
 
 function currencyDigits(): number {
   if (!props.currency) return 2
@@ -140,10 +142,10 @@ function badgeText(amt: number): string {
 
 function secondLine(amt: number): string {
   const quote = quoteFor(amt)
-  if (props.bonusMode === 'discount') {
+  if (props.bonusMode === 'discount' && props.bonusTiers.length) {
     return t('payment.rechargeBonus.payShort', { amount: formatPaymentAmount(quote.payBase, props.currency) })
   }
-  return t('payment.rechargeBonus.creditedShort', { amount: '$' + quote.credited.toFixed(2) })
+  return t('payment.rechargeBonus.creditedShort', { amount: formatBalancePoints(quote.credited) })
 }
 
 const placeholderText = computed(() => {

@@ -32,6 +32,7 @@ const i18n = createI18n({
 const mountPlanCard = (groupPlatform: string, overrides: Partial<SubscriptionPlan> = {}) =>
   mount(SubscriptionPlanCard, {
     props: {
+      defaultCurrency: "CNY",
       plan: {
         id: 1,
         group_id: 10,
@@ -78,13 +79,17 @@ describe("SubscriptionPlanCard", () => {
     expect(mountPlanCard("openai", { validity_days: 30, validity_unit: "day" }).text()).toContain("/ 30days");
   });
 
-  it("uses the configured currency symbol while preserving USD for legacy plans", () => {
+  it("shows a single price currency and points for plan quotas", () => {
     const cnyPlan = mountPlanCard("openai", { currency: "CNY", original_price: 20 }).text();
 
-    expect(cnyPlan).toContain("¥10CNY");
-    expect(cnyPlan).toContain("¥20CNY");
-    expect(mountPlanCard("openai", { currency: "USD" }).text()).toContain("$10USD");
-    expect(mountPlanCard("openai", { currency: "" }).text()).toContain("$10");
+    expect(cnyPlan).toContain("10CNY");
+    expect(cnyPlan).toMatch(/20\s*CNY/);
+    expect(cnyPlan).not.toContain("¥");
+    expect(mountPlanCard("openai", { currency: "USD" }).text()).toContain("10USD");
+    const defaultPlan = mountPlanCard("openai", { currency: "", daily_limit_usd: 540 }).text();
+    expect(defaultPlan).toContain("¥10");
+    expect(defaultPlan).toContain("540 pts");
+    expect(defaultPlan).not.toContain("$");
   });
 
   it.each([

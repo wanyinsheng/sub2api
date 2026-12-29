@@ -34,20 +34,20 @@
           <span class="font-mono text-gray-900 dark:text-white">#{{ order?.id }}</span>
         </div>
         <div class="mt-1 flex justify-between text-sm">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</span>
-          <span class="font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ order?.amount?.toFixed(2) }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{ t(isSubscription ? 'payment.orders.planPrice' : 'payment.orders.creditedAmount') }}</span>
+          <span class="font-medium text-gray-900 dark:text-white">{{ formatOrderAmount(order, order?.amount) }}</span>
         </div>
         <div class="mt-1 flex justify-between text-sm">
           <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-          <span class="font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol }}{{ order?.pay_amount?.toFixed(2) }}</span>
+          <span class="font-medium text-gray-900 dark:text-white">{{ order ? formatPaymentAmount(order.pay_amount, order.currency) : '—' }}</span>
         </div>
         <div v-if="actuallyRefunded > 0" class="mt-1 flex justify-between text-sm">
           <span class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.alreadyRefunded') }}</span>
-          <span class="font-medium text-red-600 dark:text-red-400">{{ creditedAmountSymbol }}{{ actuallyRefunded.toFixed(2) }}</span>
+          <span class="font-medium text-red-600 dark:text-red-400">{{ formatOrderAmount(order, actuallyRefunded) }}</span>
         </div>
       </div>
 
-      <!-- Deduct Balance -->
+      <!-- Deduction follows the order type: points or subscription days. -->
       <div>
         <div class="flex items-center gap-2">
           <input
@@ -57,21 +57,15 @@
             class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
           <label for="deduct-balance" class="text-sm text-gray-700 dark:text-gray-300">
-            {{ t('payment.admin.deductBalance') }}
+            {{ t(isSubscription ? 'payment.admin.deductSubscription' : 'payment.admin.deductBalance') }}
           </label>
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.deductBalanceHint') }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ t(isSubscription ? 'payment.admin.deductSubscriptionHint' : 'payment.admin.deductBalanceHint') }}</span>
         </div>
 
         <!-- User Balance Info (when deduct_balance is checked) -->
-        <div v-if="form.deduct_balance && userBalance != null" class="mt-3 grid grid-cols-2 gap-3">
-          <div class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
-            <div class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.userBalance') }}</div>
-            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ userBalance.toFixed(2) }}</div>
-          </div>
-          <div class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
-            <div class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.orderAmount') }}</div>
-            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ order?.amount?.toFixed(2) }}</div>
-          </div>
+        <div v-if="!isSubscription && form.deduct_balance && userBalance != null" class="mt-3 flex justify-between rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
+          <span class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.userBalance') }}</span>
+          <span class="font-semibold text-gray-900 dark:text-white">{{ formatBalancePoints(userBalance) }}</span>
         </div>
 
         <!-- Insufficient balance warning -->
@@ -87,28 +81,31 @@
           v-if="!form.deduct_balance"
           class="mt-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-300"
         >
-          {{ t('payment.admin.noDeduction') }}
+          {{ t(isSubscription ? 'payment.admin.noSubscriptionDeduction' : 'payment.admin.noDeduction') }}
         </div>
       </div>
 
       <!-- Refund Amount -->
       <div>
-        <label class="input-label">{{ t('payment.admin.refundAmount') }}</label>
+        <label for="refund-amount" class="input-label">{{ t(isSubscription ? 'payment.admin.planRefundAmount' : 'payment.admin.refundPoints') }}</label>
         <div class="relative">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditedAmountSymbol }}</span>
+          <span v-if="refundSymbol" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ refundSymbol }}</span>
           <input
+            id="refund-amount"
             v-model.number="form.amount"
             type="number"
             step="0.01"
             min="0.01"
             :max="maxRefundable"
-            class="input pl-7"
+            class="input"
+            :class="{ 'pl-14': refundSymbol }"
             required
           />
         </div>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('payment.admin.maxRefundable') }}: {{ creditedAmountSymbol }}{{ maxRefundable.toFixed(2) }}
+          {{ t('payment.admin.maxRefundable') }}: {{ formatOrderAmount(order, maxRefundable) }}
         </p>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRatioHint') }}</p>
       </div>
 
       <!-- Reason -->
@@ -140,7 +137,7 @@
           class="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
         />
         <label for="force-refund" class="text-sm font-medium text-red-600 dark:text-red-400">
-          {{ t('payment.admin.forceRefund') }}
+          {{ t(isSubscription ? 'payment.admin.forceSubscriptionRefund' : 'payment.admin.forceRefund') }}
         </label>
       </div>
     </form>
@@ -164,12 +161,13 @@
 </template>
 
 <script setup lang="ts">
+import { formatBalancePoints } from '@/utils/points'
 import { reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { PaymentOrder } from '@/types/payment'
 import { formatOrderDateTime } from '@/components/payment/orderUtils'
-import { currencySymbol } from '@/components/payment/currency'
+import { currencySymbol, formatOrderAmount, formatPaymentAmount, isCnySubscription } from '@/components/payment/currency'
 
 const { t } = useI18n()
 
@@ -187,9 +185,11 @@ const emit = defineEmits<{
   (e: 'cancel'): void
 }>()
 
-const creditedAmountSymbol = currencySymbol('USD')
-
-const paymentAmountSymbol = computed(() => currencySymbol(props.order?.currency))
+const isSubscription = computed(() => props.order?.order_type === 'subscription')
+const refundSymbol = computed(() => {
+  if (!props.order || !isSubscription.value || isCnySubscription(props.order)) return ''
+  return currencySymbol(props.order.currency)
+})
 
 const form = reactive({
   amount: 0,
@@ -213,7 +213,7 @@ const maxRefundable = computed(() => {
 })
 
 const balanceInsufficient = computed(() => {
-  if (props.userBalance == null || !props.order) return false
+  if (props.userBalance == null || !props.order || isSubscription.value) return false
   return props.userBalance < form.amount
 })
 

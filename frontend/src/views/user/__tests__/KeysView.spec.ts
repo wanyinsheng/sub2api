@@ -103,7 +103,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => messages[key] ?? key,
+      t: (key: string, params?: { used?: string }) =>
+        key === 'keys.resetQuotaConfirmMessage' ? params?.used : messages[key] ?? key,
     }),
   }
 })
@@ -179,6 +180,9 @@ const DataTableStub = {
         </div>
         <div data-test="usage">
           <slot name="cell-usage" :row="row" />
+        </div>
+        <div v-if="columns.some((col) => col.key === 'rate_limit')" data-test="rate-limit">
+          <slot name="cell-rate_limit" :row="row" />
         </div>
         <div
           v-if="columns.some((col) => col.key === 'last_used_ip')"
@@ -300,6 +304,81 @@ describe('user KeysView column settings', () => {
     isCurrentStep.mockReturnValue(false)
   })
 
+  it('opens import for the issued key only once, preserves router state and waits for a click', async () => {
+    const picker = vi.fn()
+    vi.stubGlobal('showOpenFilePicker', picker)
+    const previous = window.history.state
+    try {
+      window.history.replaceState({ position: 8, signupKeyId: 2 }, '')
+      listKeys.mockResolvedValue({
+        items: [createApiKey(), { ...createApiKey(), id: 2, group: { id: 2, platform: 'openai' } }],
+        total: 2, page: 1, page_size: 20, pages: 1
+      })
+      const view = await mountView()
+      expect(view.get('[role="dialog"]').text()).toContain('keys.directCodex.choose')
+      expect(window.history.state).toEqual({ position: 8 })
+      expect(picker).not.toHaveBeenCalled()
+      view.unmount()
+      const revisit = await mountView()
+      expect(revisit.find('[role="dialog"]').exists()).toBe(false)
+      revisit.unmount()
+    } finally {
+      window.history.replaceState(previous, '')
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps direct import available when CC Switch is hidden and explains missing browser support', async () => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group: { id: 1, name: 'Test', platform: 'composite' } }],
+      total: 1, page: 1, page_size: 20, pages: 1
+    })
+    getPublicSettings.mockResolvedValue({ hide_ccs_import_button: true })
+    const wrapper = await mountView()
+    await getButtonByText(wrapper, 'keys.directCodex.import').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]').text()
+    expect(dialog).toContain('keys.directCodex.unsupported')
+    expect(dialog).not.toContain('keys.ccsClientSelect.codexHttp')
+    wrapper.unmount()
+  })
+
+  it('previews local Codex changes before writing, without opening CC Switch', async () => {
+    const source = '[mcp_servers.local]\ncommand = "local"\n'
+    const stream = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+    const handle = {
+      name: 'config.toml',
+      getFile: async () => ({ arrayBuffer: async () => new TextEncoder().encode(source).buffer }),
+      createWritable: vi.fn().mockResolvedValue(stream)
+    }
+    vi.stubGlobal('showOpenFilePicker', vi.fn().mockResolvedValue([handle]))
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group: { id: 1, name: 'Test', platform: 'openai' } }],
+      total: 1, page: 1, page_size: 20, pages: 1
+    })
+    getPublicSettings.mockResolvedValue({ api_base_url: 'https://example.org' })
+    const wrapper = await mountView()
+    try {
+      await getButtonByText(wrapper, 'keys.directCodex.import').trigger('click')
+      await getButtonByText(wrapper, 'keys.directCodex.choose').trigger('click')
+      await flushPromises()
+      expect(handle.createWritable).not.toHaveBeenCalled()
+      expect(wrapper.get('[role="dialog"]').text()).toContain('https://example.org/v1')
+      expect(wrapper.get('[role="dialog"]').text()).not.toContain('sk-test-key')
+      await getButtonByText(wrapper, 'keys.directCodex.save').trigger('click')
+      await flushPromises()
+      expect(stream.write).toHaveBeenCalledWith(expect.stringContaining(source))
+      expect(stream.write).toHaveBeenCalledWith(expect.stringContaining('experimental_bearer_token = "sk-test-key"'))
+      expect(stream.close).toHaveBeenCalledOnce()
+      expect(open).not.toHaveBeenCalled()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      open.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each([
     { platform: 'openai', choice: 'codexHttp', app: 'codex', webSocket: false },
     { platform: 'openai', choice: 'codexWebSocket', app: 'codex', webSocket: true },
@@ -316,7 +395,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
-      const importButton = getButtonByText(wrapper, 'keys.importToCcSwitch')
+      const importButton = getButtonByText(wrapper, platform === 'openai' ? 'keys.directCodex.import' : 'keys.importToCcSwitch')
       await importButton.trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
@@ -363,7 +442,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
-      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await getButtonByText(wrapper, 'keys.directCodex.import').trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
       expect(open).not.toHaveBeenCalled()
       const dialogText = wrapper.get('[role="dialog"]').text()
@@ -391,6 +470,36 @@ describe('user KeysView column settings', () => {
       open.mockRestore()
       wrapper.unmount()
     }
+  })
+
+  it('uses a single points unit per quota and keeps the four-digit precision when editing', async () => {
+    const key = {
+      ...createApiKey(), quota: 540, quota_used: 0.0123,
+      rate_limit_5h: 25, usage_5h: 0.0012,
+      rate_limit_1d: 50, usage_1d: 1.2321,
+      rate_limit_7d: 200, usage_7d: 12.3456,
+    }
+    listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="usage"]').text()).toContain('0.01 / 540.00 pts')
+    await wrapper.get('button[title="Column Settings"]').trigger('click')
+    await getButtonByText(wrapper, 'Rate Limit').trigger('click')
+    const limits = wrapper.get('[data-test="rate-limit"]').text()
+    expect(limits).toContain('0.00 / 25.00 pts')
+    expect(limits).toContain('1.23 / 50.00 pts')
+    expect(limits).toContain('12.35 / 200.00 pts')
+    await getButtonByText(wrapper, 'common.edit').trigger('click')
+    const form = wrapper.get('#key-form').text()
+    expect(form).toContain('0.0123 / 540.00 pts')
+    expect(form).toContain('0.0012 / 25.00 pts')
+    expect(form).toContain('1.2321 / 50.00 pts')
+    expect(form).toContain('12.3456 / 200.00 pts')
+    expect(form).not.toMatch(/\$|pts\s*\//)
+    await wrapper.get('button[title="keys.resetQuotaUsed"]').trigger('click')
+    const confirmation = wrapper.findAllComponents({ name: 'ConfirmDialog' })
+      .find((dialog) => dialog.props('title') === 'keys.resetQuotaTitle')
+    expect(confirmation?.props('message')).toBe('0.0123 pts')
+    wrapper.unmount()
   })
 
   it.each([
@@ -767,7 +876,7 @@ describe('user KeysView column settings', () => {
       })
       await flushPromises()
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
-      expect(wrapper.get('[data-test="usage"]').text()).toContain('$12.2500')
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('12.2500 pts')
     })
 
     it('stops showing usage placeholders when the usage request fails', async () => {
@@ -777,7 +886,7 @@ describe('user KeysView column settings', () => {
 
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
       const usage = () => wrapper.get('[data-test="usage"]').text()
-      expect(usage()).not.toContain('$')
+      expect(usage()).not.toContain(' pts')
       expect(usage()).toContain('—')
 
       getDashboardApiKeysUsage.mockResolvedValueOnce({
@@ -785,12 +894,12 @@ describe('user KeysView column settings', () => {
       })
       await wrapper.get('button[title="Refresh"]').trigger('click')
       await flushPromises()
-      expect(usage()).toContain('$0.0000')
-      expect(usage()).toContain('$12.0000')
+      expect(usage()).toContain('0.0000 pts')
+      expect(usage()).toContain('12.0000 pts')
 
       await wrapper.get('button[title="Refresh"]').trigger('click')
       await flushPromises()
-      expect(usage()).not.toContain('$')
+      expect(usage()).not.toContain(' pts')
       consoleError.mockRestore()
     })
   })

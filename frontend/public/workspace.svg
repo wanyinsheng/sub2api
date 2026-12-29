@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 360" fill="none">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#38dbc6" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#5bdde8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#bcfff8" stop-opacity=".55"/>
+      <stop offset=".52" stop-color="#33d6bb" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#3895e9" stop-opacity=".24"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#14948a"/>
+      <stop offset=".44" stop-color="#60edce"/>
+      <stop offset=".51" stop-color="#aefff4"/>
+      <stop offset=".56" stop-color="#40c7ce"/>
+      <stop offset="1" stop-color="#1782c3"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#32556d"/>
+      <stop offset=".44" stop-color="#163242"/>
+      <stop offset=".5" stop-color="#345670"/>
+      <stop offset=".57" stop-color="#14293e"/>
+      <stop offset="1" stop-color="#26425f"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".7" y2="1">
+      <stop stop-color="#42687e"/>
+      <stop offset=".48" stop-color="#243e57"/>
+      <stop offset="1" stop-color="#102139"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="1" y2=".4">
+      <stop stop-color="#97ffce"/>
+      <stop offset="1" stop-color="#50d2ff"/>
+    </linearGradient>
+    <path id="code" d="m-32-22-24 22 24 22M9-37-9 37m41-59L56 0 32 22"/>
+    <path id="tile" d="M250 39Q270 28 290 39L421 111Q441 122 421 133L290 205Q270 216 250 205L119 133Q99 122 119 111Z"/>
+    <path id="rim" d="M109 122v15q0 6 10 11l131 72q20 11 40 0l131-72q10-5 10-11v-15q0 6-10 11l-131 72q-20 11-40 0l-131-72q-10-5-10-11Z"/>
+    <g id="sheet">
+      <use href="#rim" fill="url(#edge)" opacity=".7"/>
+      <use href="#tile" fill="url(#glass)" stroke="url(#edge)" stroke-width="1.6"/>
+    </g>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1" fill="#6e9faf" opacity=".4"/>
+    </pattern>
+  </defs>
+
+  <ellipse cx="270" cy="197" rx="270" ry="163" fill="url(#light)"/>
+  <rect x="12" y="24" width="516" height="312" fill="url(#dots)"/>
+  <g stroke="#5a9da6" stroke-opacity=".55">
+    <path d="m43 194 227 125 227-125M43 169 270 44l227 125" stroke-dasharray="4 6"/>
+    <path d="M54 84h12m-6-6v12m414 186h12m-6-6v12M54 276h12m-6-6v12m414-198h12m-6-6v12"/>
+  </g>
+
+  <use href="#sheet" y="74"/>
+  <use href="#sheet" y="38"/>
+  <use href="#rim" fill="url(#side)"/>
+  <use href="#tile" fill="url(#face)" stroke="#779fb4" stroke-width="1.5"/>
+  <use href="#tile" transform="translate(27 12.2) scale(.9)" stroke="#95c6d5" stroke-opacity=".26"/>
+  <path d="m143 155 33 18m9 5 3 1.6m9 5 3 1.6" stroke="#83f4e1" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="m359 176 34-19" stroke="#0c192a" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Brackets engraved on the top keycap. -->
+  <g transform="translate(270 122) matrix(.92 .51 -.92 .51 0 0)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#code" stroke="#0a1c2d"/>
+    <use href="#code" transform="translate(-3 -3)" stroke="url(#ink)"/>
+  </g>
+</svg>

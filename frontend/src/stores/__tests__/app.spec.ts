@@ -76,6 +76,14 @@ vi.mock('@/api/auth', () => ({
 }))
 
 describe('useAppStore', () => {
+  it('uses Syncora before settings load and when the site name is empty', () => {
+    const store = useAppStore()
+    expect(store.siteName).toBe('Syncora')
+    window.__APP_CONFIG__ = createPublicSettings({ site_name: '' })
+    store.initFromInjectedConfig()
+    expect(store.siteName).toBe('Syncora')
+  })
+
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.useFakeTimers()

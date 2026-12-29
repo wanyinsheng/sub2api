@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlatformUsageBreakdown from '../PlatformUsageBreakdown.vue'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 
 describe('PlatformUsageBreakdown touch controls', () => {
   it('opens details by tapping and dismisses them with another tap, Escape or blur', async () => {
